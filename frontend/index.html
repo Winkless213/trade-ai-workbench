@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="澜途 TradeFlow — AI 外贸协作工作台：询盘拆单、清关合规引文、规格书去品牌、三维排柜与海运提单核对。" />
+  <title>澜途 TradeFlow · AI 外贸协作工作台</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=9.1" />
+  <link rel="stylesheet" href="styles.css?v=12.5" />
+  <link rel="stylesheet" href="components.css?v=12.1" />
+</head>
+<body>
+  <div id="externalRoot" hidden></div>
+
+  <div class="saas-layout" id="workspaceRoot" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="sb-brand">
+        <div class="sb-logo-mark" id="sbLogoIcon"></div>
+        <div class="sb-brand-meta">
+          <div class="sb-title" id="sbTenantTitle">澜途 · TradeFlow</div>
+          <div class="sb-sub" id="sbBrandSub"></div>
+        </div>
+        <button type="button" class="sb-close-btn" id="mobileSidebarCloseBtn" aria-label="Close Menu">✕</button>
+      </div>
+
+      <div class="sb-cta-wrap">
+        <button class="btn primary full" id="openNewOrderBtn"></button>
+      </div>
+
+      <nav class="sb-nav" id="sbNavMenu" aria-label="Primary Navigation"></nav>
+
+      <div class="sb-section-label" id="sbRecentLabel">最近跟进</div>
+      <div class="sb-order-list" id="sidebarOrderList"></div>
+
+      <div class="sb-footer">
+        <button type="button" class="sb-upgrade-link" id="sbRegisterOwnBtn" hidden></button>
+        <button type="button" class="sb-home-link" id="sbBackHomeBtn"></button>
+        <button type="button" class="sb-home-link sb-mobile-logout" id="sbMobileLogoutBtn"></button>
+        <button type="button" class="sb-user-row" id="sbUserFoot"></button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="top-header no-print">
+        <div class="top-left">
+          <button class="icon-btn" id="mobileMenuBtn" title="Menu" style="display:none">☰</button>
+          <span class="top-ctx-title" id="topContextTitle"></span>
+          <span class="demo-env-pill" id="demoEnvPill" hidden></span>
+        </div>
+        <div class="top-right">
+          <button class="ai-top-btn" id="aiCopilotBtn" type="button"></button>
+          <button class="icon-btn" id="bellBtn" title="Notifications"></button>
+          <div class="bell-popover" id="bellPopover" hidden></div>
+
+          <button class="lang-switch" id="langBtn" data-lang="zh" title="Switch Language" aria-label="Switch Language">
+            <span class="lang-thumb" aria-hidden="true"></span>
+            <span class="lang-opt" data-opt="zh">中</span>
+            <span class="lang-opt" data-opt="en">EN</span>
+          </button>
+          <button class="icon-btn theme-btn" id="themeBtn" title="Switch Theme" aria-label="Switch Theme"></button>
+          <button class="btn sm ghost" id="logoutBtn" type="button"></button>
+        </div>
+      </header>
+
+      <main class="page-viewport" id="pageViewport"></main>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="newOrderModal" hidden>
+    <div class="modal-card lg" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 id="newOrderModalTitle">新建订单</h3>
+        <button class="btn sm ghost" id="closeNewOrderBtn">✕</button>
+      </div>
+      <div class="modal-body" id="newOrderFormWrap"></div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="docModal" hidden>
+    <div class="modal-card xl" role="dialog" aria-modal="true">
+      <div class="modal-head no-print">
+        <strong id="docModalTitle">Document</strong>
+        <div class="chip-row">
+          <button class="btn primary sm" id="docPrintBtn">Print / PDF</button>
+          <button class="btn sm ghost" id="docCloseBtn">ESC</button>
+        </div>
+      </div>
+      <div class="modal-body print-sheet-wrap" id="docModalBody"></div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="profileModal" hidden>
+    <div class="modal-card" style="max-width:460px" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 id="profileModalTitle">个人账号</h3>
+        <button class="btn sm ghost" id="closeProfileBtn">✕</button>
+      </div>
+      <div class="modal-body" id="profileModalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="icons.js?v=8.4"></script>
+  <script src="i18n.js?v=8.4"></script>
+  <script src="ai_demo_studio.js?v=12.0"></script>
+  <script src="pack3d.js?v=8.4"></script>
+  <script src="deliverables.js?v=8.4"></script>
+  <script src="landing_view.js?v=12.5"></script>
+  <script src="auth_view.js?v=12.6"></script>
+  <script src="dashboard.js?v=12.0"></script>
+  <script src="finance_view.js?v=11.2"></script>
+  <script src="admin_portal.js?v=11.2"></script>
+  <script src="stage1.js?v=11.6"></script>
+  <script src="stage2.js?v=8.4"></script>
+  <script src="stage3.js?v=11.2"></script>
+  <script src="stage4_fulfill.js?v=12.0"></script>
+  <script src="stage4.js?v=12.0"></script>
+  <script src="ai_copilot.js?v=11.6"></script>
+  <script src="app.js?v=12.6"></script>
+</body>
+</html>

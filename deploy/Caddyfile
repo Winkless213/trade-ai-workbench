@@ -1,0 +1,8 @@
+# 用法：将 tradeflow.example.com 替换为你的真实域名（解析 A 记录指向 VPS 公网 IP），Caddy 自动签发 Let's Encrypt HTTPS 证书
+tradeflow.example.com {
+    encode zstd gzip
+    request_body {
+        max_size 85MB
+    }
+    reverse_proxy 127.0.0.1:8000
+}

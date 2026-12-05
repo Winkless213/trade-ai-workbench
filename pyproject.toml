@@ -1,0 +1,9 @@
+[project]
+name = "trade-ai-workbench"
+version = "7.0.0"
+description = "TradeFlow · B2B 外贸多租户协同与全链路 AI 工作台（6角色两级把关、PDF矢量脱敏、3D排柜物理校验、离线OCR与合规风控）"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

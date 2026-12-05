@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tradeflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tradeflow
+      POSTGRES_USER: tradeflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tradeflow_dev_2026}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - tradeflow_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tradeflow -d tradeflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tradeflow-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://tradeflow:${POSTGRES_PASSWORD:-tradeflow_dev_2026}@postgres:5432/tradeflow
+      TRADEFLOW_SAAS_SECRET: ${TRADEFLOW_SAAS_SECRET:?TRADEFLOW_SAAS_SECRET must be set to a long random value (e.g. openssl rand -hex 32)}
+      TRADEFLOW_DEMO_PROTECT: ${TRADEFLOW_DEMO_PROTECT:-true}
+      TRADEFLOW_AI_PUBLIC_HOURLY_LIMIT: ${TRADEFLOW_AI_PUBLIC_HOURLY_LIMIT:-25}
+      TRADEFLOW_AI_AUTH_HOURLY_LIMIT: ${TRADEFLOW_AI_AUTH_HOURLY_LIMIT:-90}
+      TRADEFLOW_LLM_BASE_URL: ${TRADEFLOW_LLM_BASE_URL:-https://api.deepseek.com/v1}
+      TRADEFLOW_LLM_MODEL: ${TRADEFLOW_LLM_MODEL:-deepseek-chat}
+      TRADEFLOW_LLM_API_KEY: ${TRADEFLOW_LLM_API_KEY:-}
+    ports:
+      - "${APP_BIND_HOST:-0.0.0.0}:${APP_PORT:-8000}:8000"
+    volumes:
+      - tradeflow_uploads:/app/frontend/assets/inquiry_media
+
+volumes:
+  tradeflow_pgdata:
+  tradeflow_uploads:
