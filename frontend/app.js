@@ -32,6 +32,89 @@
   let activeThemeVt = null, themeVtSeq = 0, lastThemeVtAt = 0;
   let prevNavKey = "", prevCaseKey = "", prevStageNum = 1;
   const modalTimers = new Map();
+  const SWR_STALE_MS = 25000;
+  const WORKSPACE_SCRIPTS = [
+    "deliverables.js?v=8.4",
+    "dashboard.js?v=12.0",
+    "finance_view.js?v=11.2",
+    "admin_portal.js?v=11.2",
+    "stage1.js?v=11.6",
+    "stage2.js?v=8.4",
+    "stage3.js?v=11.2",
+    "stage4_fulfill.js?v=12.0",
+    "stage4.js?v=12.0",
+    "ai_copilot.js?v=11.6",
+  ];
+  let wsScriptsReady = !!(window.DashboardView && window.FinanceView && window.AdminPortalView && window.Stage1View);
+  let wsScriptsPromise = null;
+  let loadedSessionToken = "";
+  let lastWorkspaceRefreshAt = 0;
+  let refreshInFlight = null;
+  let refreshInFlightToken = "";
+  const perfDiag = {
+    wsScriptsStatus: wsScriptsReady ? "ready" : "idle",
+    wsScriptsLoaded: wsScriptsReady ? WORKSPACE_SCRIPTS.length : 0,
+    wsScriptsFailedSrc: "",
+    instantRouteHits: 0,
+    swrRefreshes: 0,
+    swrDeferredForFocus: 0,
+  };
+  window.__TF_PERF_DIAG = perfDiag;
+
+  function ensureWorkspaceScripts() {
+    if (wsScriptsReady) return Promise.resolve(true);
+    if (wsScriptsPromise) return wsScriptsPromise;
+    perfDiag.wsScriptsStatus = "loading";
+    perfDiag.wsScriptsFailedSrc = "";
+    wsScriptsPromise = Promise.all(WORKSPACE_SCRIPTS.map(src => new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[data-ws-src="${src}"]`);
+      if (existing?.dataset.loaded === "1") return resolve();
+      if (existing) existing.remove();
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = false;
+      s.dataset.wsSrc = src;
+      s.onload = () => {
+        s.dataset.loaded = "1";
+        perfDiag.wsScriptsLoaded += 1;
+        resolve();
+      };
+      s.onerror = () => reject(new Error(src));
+      document.body.appendChild(s);
+    }))).then(() => {
+      wsScriptsReady = true;
+      perfDiag.wsScriptsStatus = "ready";
+      return true;
+    }).catch(err => {
+      wsScriptsPromise = null;
+      perfDiag.wsScriptsStatus = "error";
+      perfDiag.wsScriptsFailedSrc = err?.message || "unknown";
+      console.error("[TradeFlow] Workspace script load failed:", err);
+      toast(tr("工作台模块加载失败，请刷新重试", "Workspace module failed to load, please retry"));
+      return false;
+    });
+    return wsScriptsPromise;
+  }
+
+  function warmWorkspaceScriptsIdle() {
+    if (wsScriptsReady || wsScriptsPromise) return;
+    const run = () => { if (state.nav === "login" || state.session?.token) ensureWorkspaceScripts(); };
+    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 1800 });
+    else setTimeout(run, 350);
+  }
+
+  function isWorkspaceNav(navKey = state.nav) {
+    return !!state.session?.token && !["public_track", "public_invite", "landing", "login"].includes(navKey);
+  }
+
+  function hasActiveUserInput() {
+    const ae = document.activeElement;
+    if (ae && ae !== document.body && ae.matches?.("input, textarea, select, [contenteditable='true']")) return true;
+    return ["newOrderModal", "docModal", "profileModal"].some(id => {
+      const m = document.getElementById(id);
+      return m && !m.hidden;
+    });
+  }
   const prefersReduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const hdrs = () => ({ "Content-Type": "application/json", ...(state.session?.token ? { Authorization: `Bearer ${state.session.token}` } : {}) });
@@ -82,6 +165,8 @@
       window.TF_PREFS.role = sess.user.role;
       try { localStorage.setItem(AUTH_KEY, JSON.stringify(sess)); } catch {}
     } else {
+      loadedSessionToken = "";
+      lastWorkspaceRefreshAt = 0;
       try { localStorage.removeItem(AUTH_KEY); } catch {}
     }
   }
@@ -281,48 +366,101 @@
       } catch { state.trackData = { error: "Offline" }; }
       return;
     }
-    if (!state.session?.token) return;
+    const curToken = state.session?.token || "";
+    if (!curToken) return;
+    if (refreshInFlight && refreshInFlightToken === curToken) return refreshInFlight;
     const reqRole = state.session?.user?.role || "";
     const isProcReq = window.TF_ROLES?.isProc(reqRole);
     const isMgrReq = window.TF_ROLES?.isManagerOrCeo(reqRole);
-    try {
-      const [ro, rf, rm, rn, ra, rp, rc, rt] = await Promise.all([
-        fetch("/api/orders", { headers: hdrs(), cache: "no-store" }),
-        isProcReq ? Promise.resolve(null) : fetch("/api/finance", { headers: hdrs(), cache: "no-store" }),
-        fetch("/api/master-data", { headers: hdrs(), cache: "no-store" }),
-        fetch("/api/notifications", { headers: hdrs(), cache: "no-store" }),
-        fetch("/api/admin", { headers: hdrs(), cache: "no-store" }),
-        isProcReq ? Promise.resolve(null) : fetch("/api/portal-inquiries", { headers: hdrs(), cache: "no-store" }),
-        fetch("/api/catalog/standard", { headers: hdrs(), cache: "no-store" }),
-        isMgrReq ? fetch("/api/team/assignables", { headers: hdrs(), cache: "no-store" }) : Promise.resolve(null),
-      ]);
-      if (ro.status === 401) {
-        saveSession(null);
-        toast(tr("登录已失效，请重新登录", "Session expired, please sign in"));
-        setHash("#/login"); return;
+    refreshInFlightToken = curToken;
+    refreshInFlight = (async () => {
+      try {
+        const [ro, rf, rm, rn, ra, rp, rc, rt] = await Promise.all([
+          fetch("/api/orders", { headers: hdrs(), cache: "no-store" }),
+          isProcReq ? Promise.resolve(null) : fetch("/api/finance", { headers: hdrs(), cache: "no-store" }),
+          fetch("/api/master-data", { headers: hdrs(), cache: "no-store" }),
+          fetch("/api/notifications", { headers: hdrs(), cache: "no-store" }),
+          fetch("/api/admin", { headers: hdrs(), cache: "no-store" }),
+          isProcReq ? Promise.resolve(null) : fetch("/api/portal-inquiries", { headers: hdrs(), cache: "no-store" }),
+          fetch("/api/catalog/standard", { headers: hdrs(), cache: "no-store" }),
+          isMgrReq ? fetch("/api/team/assignables", { headers: hdrs(), cache: "no-store" }) : Promise.resolve(null),
+        ]);
+        if (state.session?.token !== curToken) return;
+        if (ro.status === 401) {
+          saveSession(null);
+          toast(tr("登录已失效，请重新登录", "Session expired, please sign in"));
+          setHash("#/login"); return;
+        }
+        if (!ro.ok) throw new Error("offline");
+        const od = await ro.json();
+        state.orders = od.orders || [];
+        state.funnel = od.funnel || null;
+        if (od.user) saveSession({ token: curToken, user: od.user });
+        state.financeData = rf && rf.ok ? await rf.json() : null;
+        state.masterData = rm.ok ? await rm.json() : null;
+        const nf = rn.ok ? await rn.json() : {};
+        state.notifications = nf.notifications || [];
+        state.memos = nf.memos || [];
+        state.adminData = ra.ok ? await ra.json() : null;
+        state.portalInquiries = rp && rp.ok ? ((await rp.json()).inquiries || []) : [];
+        state.standardCatalog = rc && rc.ok ? ((await rc.json()).items || []) : [];
+        state.assignables = rt && rt.ok ? await rt.json() : { sales_team: [], procurement_team: [] };
+        state.liveBackend = true;
+        loadedSessionToken = curToken;
+        lastWorkspaceRefreshAt = Date.now();
+      } catch {
+        if (state.session?.token !== curToken) return;
+        const r = await fetch("data/showcase_bundle.json", { cache: "no-store" });
+        const b = await r.json();
+        state.orders = b.cases.map(c => ({ ...c, workflow: { order_status: "待核价", margin_pct: 22, fx_rate: 7.2, port_fee_cny: 3200, selected_supplier_idx: 0 }, fulfillment: { currency: "USD", incoterm: "FOB", production_stage: "placed", shipment_status: "Pending" } }));
+        state.liveBackend = false;
+        loadedSessionToken = curToken;
+        lastWorkspaceRefreshAt = Date.now();
+      } finally {
+        if (refreshInFlightToken === curToken) {
+          refreshInFlight = null;
+          refreshInFlightToken = "";
+        }
       }
-      if (!ro.ok) throw new Error("offline");
-      const od = await ro.json();
-      state.orders = od.orders || [];
-      state.funnel = od.funnel || null;
-      if (od.user) saveSession({ token: state.session.token, user: od.user });
-      state.financeData = rf && rf.ok ? await rf.json() : null;
-      state.masterData = rm.ok ? await rm.json() : null;
-      const nf = rn.ok ? await rn.json() : {};
-      state.notifications = nf.notifications || [];
-      state.memos = nf.memos || [];
-      state.adminData = ra.ok ? await ra.json() : null;
-      state.portalInquiries = rp && rp.ok ? ((await rp.json()).inquiries || []) : [];
-      state.standardCatalog = rc && rc.ok ? ((await rc.json()).items || []) : [];
-      state.assignables = rt && rt.ok ? await rt.json() : { sales_team: [], procurement_team: [] };
-      state.liveBackend = true;
-    } catch {
-      const r = await fetch("data/showcase_bundle.json", { cache: "no-store" });
-      const b = await r.json();
-      state.orders = b.cases.map(c => ({ ...c, workflow: { order_status: "待核价", margin_pct: 22, fx_rate: 7.2, port_fee_cny: 3200, selected_supplier_idx: 0 }, fulfillment: { currency: "USD", incoterm: "FOB", production_stage: "placed", shipment_status: "Pending" } }));
-      state.liveBackend = false;
+      if (!state.orders.some(x => x.case_id === state.activeCaseId)) state.activeCaseId = state.orders[0]?.case_id || "";
+    })();
+    return refreshInFlight;
+  }
+
+  function refreshWorkspaceSilently() {
+    const startToken = state.session?.token || "";
+    if (!startToken || refreshInFlight) return;
+    perfDiag.swrRefreshes += 1;
+    refreshAllData().then(() => {
+      if (!isWorkspaceNav() || state.session?.token !== startToken || !wsScriptsReady) return;
+      if (hasActiveUserInput()) {
+        perfDiag.swrDeferredForFocus += 1;
+        renderChrome();
+        return;
+      }
+      const keepNav = prevNavKey;
+      renderAll();
+      prevNavKey = keepNav;
+    });
+  }
+
+  async function enterOrSyncWorkspace({ forceRefresh = false } = {}) {
+    const curToken = state.session?.token || "";
+    if (!curToken) { renderAll(); return; }
+    const hasWarmCache = !forceRefresh && loadedSessionToken === curToken;
+    if (hasWarmCache && wsScriptsReady) {
+      perfDiag.instantRouteHits += 1;
+      renderAll();
+      if (Date.now() - lastWorkspaceRefreshAt > SWR_STALE_MS) refreshWorkspaceSilently();
+      return;
     }
-    if (!state.orders.some(x => x.case_id === state.activeCaseId)) state.activeCaseId = state.orders[0]?.case_id || "";
+    const [scriptsOk] = await Promise.all([
+      ensureWorkspaceScripts(),
+      hasWarmCache ? Promise.resolve() : refreshAllData(),
+    ]);
+    if (!scriptsOk) return;
+    renderAll();
+    if (hasWarmCache && Date.now() - lastWorkspaceRefreshAt > SWR_STALE_MS) refreshWorkspaceSilently();
   }
 
   const safeJson = async r => {
@@ -698,8 +836,7 @@
     state.dashState.todoBucket = "all";
     prevNavKey = "";
     setHash("#/orders");
-    await refreshAllData();
-    renderAll();
+    await enterOrSyncWorkspace({ forceRefresh: true });
     if (opts.openCopilot) {
       window.AiCopilot?.openDrawer();
       toast(tr("已切换至采购视角", "Switched to Procurement"));
@@ -725,7 +862,7 @@
       toast(opts.isDemoEntry
         ? tr("已进入在线体验", "Live Demo Ready")
         : `${tr("欢迎，", "Welcome, ")}${d.user.name}`);
-      await refreshAllData(); renderAll();
+      await enterOrSyncWorkspace({ forceRefresh: true });
     };
 
     window.LandingView?.cleanup();
@@ -739,11 +876,11 @@
         if (!r.ok) return toast(d.detail || "Failed");
         saveSession(d); state.nav = "orders"; state.dashState.todoBucket = "all"; prevNavKey = ""; setHash("#/orders");
         toast(`${tr("欢迎加入，", "Welcome aboard, ")}${d.user.name}`);
-        await refreshAllData(); renderAll();
+        await enterOrSyncWorkspace({ forceRefresh: true });
       });
     } else if (state.nav === "public_track") {
       ext.innerHTML = window.AuthSaasView.renderPublicTrackPage(state.trackData, state.trackToken, !!state.session);
-      document.getElementById("backToErpBtn")?.addEventListener("click", async () => { state.nav = "orders"; setHash("#/orders"); await refreshAllData(); renderAll(); });
+      document.getElementById("backToErpBtn")?.addEventListener("click", () => { state.nav = "orders"; setHash("#/orders"); enterOrSyncWorkspace(); });
       document.getElementById("trkSubmitBtn")?.addEventListener("click", async e => {
         const buyer = (document.getElementById("trkBuyer")?.value || "").trim();
         const product = (document.getElementById("trkProduct")?.value || "").trim();
@@ -758,11 +895,10 @@
         if (window.LandingView?.getTheme) window.savePrefs({ theme: window.LandingView.getTheme() });
         state.authState.mode = mode; state.nav = "login"; setHash(mode === "register" ? "#/register" : "#/login"); window.scrollTo(0, 0); renderExternal();
       };
-      const enterWorkspaceOnly = async () => {
+      const enterWorkspaceOnly = () => {
         if (state.session?.token) {
           state.nav = "orders"; prevNavKey = ""; setHash("#/orders"); window.scrollTo(0, 0);
-          await refreshAllData(); renderAll();
-          return;
+          return enterOrSyncWorkspace();
         }
         goAuth("login");
       };
@@ -784,6 +920,7 @@
       }));
       window.LandingView.bind(ext, state.lpState, () => renderExternal(), switchLpPage);
     } else {
+      warmWorkspaceScriptsIdle();
       ext.innerHTML = window.AuthSaasView.renderAuthGate(state.authState);
       ext.querySelectorAll("[data-auth-mode]").forEach(b => b.addEventListener("click", () => {
         const mode = b.dataset.authMode === "register" ? "register" : "login";
@@ -802,7 +939,7 @@
         if (!r.ok) return toast(d.detail || "Registration failed");
         saveSession(d); state.nav = "orders"; state.dashState.todoBucket = "all"; prevNavKey = ""; setHash("#/orders"); window.scrollTo(0, 0);
         toast(tr("账号已创建", "Account created"));
-        await refreshAllData(); renderAll();
+        await enterOrSyncWorkspace({ forceRefresh: true });
       };
       document.getElementById("auLoginBtn")?.addEventListener("click", submitLogin);
       document.getElementById("auDemoBtn")?.addEventListener("click", () => doSignIn("lin@tradeflow.io", "Trade2026!", { isDemoEntry: true }));
@@ -1059,7 +1196,9 @@
         state.nav = k;
         setHash(`#/${k}`);
       }
+      perfDiag.instantRouteHits += 1;
       renderAll();
+      if (Date.now() - lastWorkspaceRefreshAt > SWR_STALE_MS) refreshWorkspaceSilently();
     }));
 
     document.getElementById("sbRecentLabel").textContent = tr("最近跟进", "Recent");
@@ -1079,6 +1218,10 @@
 
   function renderAll() {
     if (state.nav === "public_track" || state.nav === "public_invite" || state.nav === "landing" || state.nav === "login" || !state.session?.token) return renderExternal();
+    if (!wsScriptsReady) {
+      ensureWorkspaceScripts().then(ok => { if (ok) renderAll(); });
+      return;
+    }
     window.LandingView?.cleanup();
     const role = state.session.user.role;
     enforceRoleRoute(role, false);
@@ -1450,10 +1593,22 @@
     enforceRoleRoute(state.session.user?.role || "sales", false);
   }
 
-  async function init() {
+  async function syncCurrentRoute({ initial = false } = {}) {
     applyHashRoute();
-    await refreshAllData();
-    const onRouteSync = async () => { closeMobileSidebar(); applyHashRoute(); await refreshAllData(); renderAll(); };
+    if (state.nav === "public_invite" || state.nav === "public_track") {
+      await refreshAllData();
+      renderAll();
+      return;
+    }
+    if (isWorkspaceNav()) {
+      await enterOrSyncWorkspace({ forceRefresh: initial });
+      return;
+    }
+    renderAll();
+  }
+
+  async function init() {
+    const onRouteSync = () => { closeMobileSidebar(); syncCurrentRoute({ initial: false }); };
     window.addEventListener("hashchange", onRouteSync);
     window.addEventListener("popstate", onRouteSync);
     document.getElementById("bellBtn").addEventListener("click", e => {
@@ -1503,7 +1658,7 @@
     document.getElementById("docCloseBtn").addEventListener("click", () => hideModal("docModal"));
     document.getElementById("docPrintBtn").addEventListener("click", () => window.print());
     window.addEventListener("keydown", e => { if (e.key === "Escape") { closeBellAnimated(); window.AiCopilot?.closeDrawer(); hideModal("docModal"); hideModal("newOrderModal"); hideModal("profileModal"); } });
-    renderAll();
+    await syncCurrentRoute({ initial: true });
   }
 
   init();

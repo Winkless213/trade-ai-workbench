@@ -4,7 +4,6 @@ window.LandingView = (() => {
   const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   let rafId = 0;
   let activeCleanup = null;
-  let assetsWarmed = false;
   const cam = { yaw: 0.56, pitch: 0.40, zoom: 1.04 };
   const trySeq = { rfq: 0, bidding: 0, comms: 0, compliance: 0, pack: 0, pdf: 0 };
   let labAbort = null; // 模块级：bind() 每次重绘都会新建闭包，控制器必须跨实例可见
@@ -238,7 +237,22 @@ window.LandingView = (() => {
     try { return localStorage.getItem(LP_THEME_KEY) === "light" ? "light" : "dark"; } catch { return "dark"; }
   }
 
+  function hydrateLazyHeroBg(scopeEl) {
+    const rootEl = scopeEl || document;
+    let hydrated = 0;
+    rootEl.querySelectorAll("img.lp-bg-img[data-lazy-src]").forEach(img => {
+      const lazySrc = img.getAttribute("data-lazy-src");
+      if (lazySrc) {
+        img.src = lazySrc;
+        img.removeAttribute("data-lazy-src");
+        hydrated += 1;
+      }
+    });
+    return hydrated;
+  }
+
   function toggleTheme() {
+    hydrateLazyHeroBg(document);
     const next = getTheme() === "dark" ? "light" : "dark";
     try { localStorage.setItem(LP_THEME_KEY, next); } catch {}
     return next;
@@ -563,14 +577,21 @@ window.LandingView = (() => {
     return renderHeroRfqInner();
   }
 
-  function renderOverviewPage(lpState) {
+  function renderOverviewPage(lpState, isAuthed, lpTheme = "dark") {
     const activeKey = TELE_PILLARS.some(p => p.key === lpState?.teleKey) ? lpState.teleKey : "rfq";
+    const isLight = lpTheme === "light";
+    const nightAttrs = isLight
+      ? `data-lazy-src="assets/brand/hero_harbor.webp?v=8.1"`
+      : `src="assets/brand/hero_harbor.webp?v=8.1" fetchpriority="high"`;
+    const dayAttrs = isLight
+      ? `src="assets/brand/hero_harbor_day.webp?v=8.9" fetchpriority="high"`
+      : `data-lazy-src="assets/brand/hero_harbor_day.webp?v=8.9"`;
     return `
       <div class="lp-page-enter">
         <section class="lp-hero-ocean lp-hero-canvas">
           <div class="lp-hero-bg" aria-hidden="true">
-            <img class="lp-bg-img lp-bg-night" src="assets/brand/hero_harbor.webp?v=8.1" alt="" fetchpriority="high" decoding="async" />
-            <img class="lp-bg-img lp-bg-day" src="assets/brand/hero_harbor_day.webp?v=8.9" alt="" decoding="async" />
+            <img class="lp-bg-img lp-bg-night" ${nightAttrs} alt="" decoding="async" />
+            <img class="lp-bg-img lp-bg-day" ${dayAttrs} alt="" decoding="async" />
             <div class="lp-hero-scrim lp-scrim-dark"></div>
             <div class="lp-hero-scrim lp-scrim-light"></div>
           </div>
@@ -1070,7 +1091,7 @@ window.LandingView = (() => {
     let bodyHtml = "";
     if (page === "features") bodyHtml = renderFeaturesPage(lpState, isAuthed);
     else if (page === "try") bodyHtml = renderTryPage(lpState, isAuthed);
-    else bodyHtml = renderOverviewPage(lpState, isAuthed);
+    else bodyHtml = renderOverviewPage(lpState, isAuthed, lpTheme);
 
     return `
       <div class="lp-shell" data-lp-theme="${lpTheme}">
@@ -1081,20 +1102,32 @@ window.LandingView = (() => {
 
   function bind(root, lpState, rerender, onSwitchPage) {
     cleanup();
-    if (!assetsWarmed) {
-      assetsWarmed = true;
-      ["hero_harbor_day.webp?v=8.9"].forEach(f => {
-        const img = new Image();
-        img.src = `assets/brand/${f}`;
-      });
-    }
     const listeners = [];
     const on = (el, ev, fn, opts) => { if (!el) return; el.addEventListener(ev, fn, opts); listeners.push(() => el.removeEventListener(ev, fn, opts)); };
     let stageTimer = 0;
     let focusTimer = 0;
+    let bgIdleTimer = 0;
+    let bgIdleHandle = 0;
     let resizeRaf = 0;
     let spyRaf = 0;
     let railLockUntil = 0;
+
+    if (root.querySelector("img.lp-bg-img[data-lazy-src]")) {
+      const themeBtn = root.querySelector("#extThemeBtn");
+      on(themeBtn, "pointerenter", () => hydrateLazyHeroBg(root), { once: true, passive: true });
+      on(themeBtn, "focus", () => hydrateLazyHeroBg(root), { once: true });
+      const scheduleBgWarmup = () => {
+        bgIdleTimer = setTimeout(() => {
+          if (window.requestIdleCallback) {
+            bgIdleHandle = window.requestIdleCallback(() => { bgIdleHandle = 0; hydrateLazyHeroBg(root); }, { timeout: 2000 });
+          } else {
+            hydrateLazyHeroBg(root);
+          }
+        }, 900);
+      };
+      if (document.readyState === "complete") scheduleBgWarmup();
+      else on(window, "load", scheduleBgWarmup, { once: true });
+    }
 
     const cancelBusyState = () => {
       trySeq.rfq += 1;
@@ -1594,11 +1627,13 @@ window.LandingView = (() => {
       if (canvasCleanup) { canvasCleanup(); canvasCleanup = null; }
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
       if (spyRaf) cancelAnimationFrame(spyRaf);
+      if (bgIdleHandle && window.cancelIdleCallback) window.cancelIdleCallback(bgIdleHandle);
+      clearTimeout(bgIdleTimer);
       clearTimeout(stageTimer);
       clearTimeout(focusTimer);
       listeners.forEach(fn => fn());
     };
   }
 
-  return { render, bind, cleanup, getTheme, toggleTheme };
+  return { render, bind, cleanup, getTheme, toggleTheme, hydrateLazyHeroBg };
 })();

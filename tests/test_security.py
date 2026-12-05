@@ -544,3 +544,41 @@ def test_forged_cf_connecting_ip_ignored_for_external_peer() -> None:
     })
     assert extract_client_ip(tun_req) == "198.51.100.88"
 
+
+def test_static_cache_control_and_runtime_script_manifest() -> None:
+    # HTML entry negotiates via ETag (never stale cached HTML)
+    r_html = client.get("/")
+    assert r_html.status_code == 200
+    assert r_html.headers.get("cache-control") == "no-cache"
+
+    # Versioned static assets get 1-year immutable cache; unversioned get 1h fallback; 404s are never cached
+    r_ver = client.get("/styles.css?v=13.21")
+    assert r_ver.status_code == 200
+    assert r_ver.headers.get("cache-control") == "public, max-age=31536000, immutable"
+
+    r_unver = client.get("/styles.css")
+    assert r_unver.status_code == 200
+    assert r_unver.headers.get("cache-control") == "public, max-age=3600"
+
+    r_404 = client.get("/nonexistent_asset.js?v=99")
+    assert r_404.status_code == 404
+    assert r_404.headers.get("cache-control") is None
+
+    # Every public <script> in index.html and every lazy WORKSPACE_SCRIPTS entry in app.js must exist on disk
+    fe_dir = ROOT / "frontend"
+    idx_html = (fe_dir / "index.html").read_text(encoding="utf-8")
+    pub_srcs = re.findall(r'<script\s+defer\s+src="([^"?]+)(?:\?[^"]*)?"', idx_html)
+    assert len(pub_srcs) == 7
+    assert "admin_portal.js" not in idx_html and "stage1.js" not in idx_html
+    for fn in pub_srcs:
+        assert (fe_dir / fn).is_file(), f"Missing public script on disk: {fn}"
+
+    app_js = (fe_dir / "app.js").read_text(encoding="utf-8")
+    m = re.search(r"const WORKSPACE_SCRIPTS\s*=\s*\[(.*?)\];", app_js, re.S)
+    assert m is not None
+    ws_srcs = re.findall(r'"([^"?]+)(?:\?[^"]*)?"', m.group(1))
+    assert len(ws_srcs) == 10
+    for fn in ws_srcs:
+        assert (fe_dir / fn).is_file(), f"Missing lazy workspace script on disk: {fn}"
+
+

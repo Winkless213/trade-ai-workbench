@@ -140,16 +140,37 @@ class BodySizeLimitMiddleware:
 
 
 class SecurityHeadersMiddleware:
-    """Baseline hardening headers (no CSP yet: the frontend relies on inline styles)."""
+    """Baseline hardening headers and static asset Cache-Control policy."""
 
     _HEADERS = (
         (b"x-content-type-options", b"nosniff"),
         (b"x-frame-options", b"SAMEORIGIN"),
         (b"referrer-policy", b"strict-origin-when-cross-origin"),
     )
+    _STATIC_EXTS = (".js", ".css", ".webp", ".svg", ".png", ".jpg", ".jpeg", ".woff2", ".ico")
+    _PRIVATE_ASSET_PREFIXES = ("/assets/docs/", "/assets/previews/", "/assets/inquiry_media/")
 
     def __init__(self, app: Any) -> None:
         self.app = app
+
+    @classmethod
+    def _resolve_cache_control(cls, scope: dict[str, Any], status: int, headers: list[tuple[bytes, bytes]]) -> bytes | None:
+        if scope.get("method") not in ("GET", "HEAD") or status not in (200, 304):
+            return None
+        path = scope.get("path") or ""
+        if path.startswith("/api/"):
+            return None
+        if path.startswith(cls._PRIVATE_ASSET_PREFIXES):
+            return b"private, no-cache"
+        ctype = next((v.decode("latin-1", errors="ignore").lower() for k, v in headers if k.lower() == b"content-type"), "")
+        if path == "/" or path.endswith(".html") or ctype.startswith("text/html"):
+            return b"no-cache"
+        low_path = path.lower()
+        if low_path.endswith(cls._STATIC_EXTS):
+            qs = (scope.get("query_string") or b"").decode("latin-1", errors="ignore")
+            has_ver = any(p.startswith("v=") and len(p) > 2 for p in qs.split("&"))
+            return b"public, max-age=31536000, immutable" if has_ver else b"public, max-age=3600"
+        return None
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope.get("type") != "http":
@@ -158,9 +179,14 @@ class SecurityHeadersMiddleware:
 
         async def send_with_headers(message: dict[str, Any]) -> None:
             if message.get("type") == "http.response.start":
+                status = int(message.get("status") or 200)
                 headers = list(message.get("headers") or [])
                 present = {k.lower() for k, _ in headers}
                 headers.extend((k, v) for k, v in self._HEADERS if k not in present)
+                if b"cache-control" not in present:
+                    cc = self._resolve_cache_control(scope, status, headers)
+                    if cc is not None:
+                        headers.append((b"cache-control", cc))
                 message = {**message, "headers": headers}
             await send(message)
 
