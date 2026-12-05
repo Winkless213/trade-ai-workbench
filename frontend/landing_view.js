@@ -611,10 +611,6 @@ window.LandingView = (() => {
           <div class="lp-wrap lp-hero-inner">
             <div class="lp-hero-copy">
               <h1>${tr("外贸 AI 协作工作台", "AI Export Operations Workbench")}</h1>
-              <div class="lp-hero-cta">
-                <button class="lp-btn lp-btn-cobalt lp-btn-lg" id="lpHeroDemoBtn" type="button">${tr("进入工作台", "Open Workspace")} <span class="lp-arrow" aria-hidden="true">→</span></button>
-                <button class="lp-btn lp-btn-glass lp-btn-lg" data-lp-page="try" type="button">${tr("看 AI 实测", "Try AI Lab")}</button>
-              </div>
             </div>
 
             <div class="lp-glass-frame lp-reel-frame">
