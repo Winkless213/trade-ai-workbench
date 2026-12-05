@@ -693,7 +693,7 @@ window.LandingView = (() => {
       const bh = Math.max(18, Math.min(110, Number(s.carton_h_cm || defH)));
       const ppc = Math.max(1, Number(s.pcs_per_carton || defPpc));
       const kg = Math.max(2, Number(s.carton_kg || defKg));
-      const ctns = Math.max(1, Math.min(600, Math.ceil(qty / ppc)));
+      const ctns = Math.max(1, Math.min(1800, Math.ceil(qty / ppc)));
       return { model: String(s.model || `SKU-${idx + 1}`), bw, bd, bh, kg, ctns, color: palette[idx % palette.length] };
     });
 
@@ -768,35 +768,87 @@ window.LandingView = (() => {
     return "40HQ";
   }
 
-  const LAB_BP = [
-    { num: "01", icon: "orders", ghost: "cells", zh: "拆单与 SKU", en: "Parsed RFQ & SKUs", dZh: "自动识别买方、贸易条款、SKU 明细与 HS 编码", dEn: "Extract buyer, incoterms, SKU rows & HS codes" },
-    { num: "02", icon: "globe", ghost: "cite", zh: "目的国清关法规", en: "Destination Compliance", dZh: "按目的国检索官方条文原文，无依据主动拒答", dEn: "Retrieve official country rules or refuse if unverified" },
-    { num: "03", icon: "send", ghost: "lines", zh: "英文补问函", en: "Follow-Up Reply", dZh: "针对缺失规格自动起草英文回信，一键复制即用", dEn: "Draft targeted English follow-up ready to copy" },
-    { num: "04", icon: "cube", ghost: "load", zh: "3D 装柜预估", en: "3D Load Estimate", dZh: "按拆出 SKU 实时测算 20GP/40GP/40HQ 装载与溢出", dEn: "Simulate 20GP/40GP/40HQ packing from extracted SKUs" },
-  ];
-
-  function renderGhost(kind) {
-    if (kind === "cells") return `<div class="lp-ghost g-cells"><i></i><i></i><i></i><i></i></div><div class="lp-ghost g-rows"><i></i><i></i></div>`;
-    if (kind === "cite") return `<div class="lp-ghost g-cite"><i></i><i></i><i></i></div><div class="lp-ghost g-cite"><i></i><i></i><i></i></div>`;
-    if (kind === "lines") return `<div class="lp-ghost g-lines"><i></i><i></i><i></i><i></i></div>`;
-    return `<div class="lp-ghost g-cells g-3"><i></i><i></i><i></i></div><div class="lp-ghost g-box"><i></i></div>`;
-  }
-
   const LAB_PARSE_TIMEOUT_MS = 60000;
 
+  function buildInitialValveLabResult() {
+    return {
+      ai: {
+        customer_name: "Stefan Mueller (RheinTech GmbH)",
+        buyer_country: "Germany / EU",
+        destination_port: "Rotterdam",
+        incoterm: "CIF Rotterdam",
+        currency: "EUR",
+        reply_preview_en: "Dear Stefan, thank you for your BV-DN65 & ACT-E50 RFQ (CIF Rotterdam). Please confirm crate vs. carton packing and target ETD.",
+        skus: [
+          { model: "BV-DN65", demand: "316 不锈钢法兰球阀 DN65 PN40", name_en: "SS316 Flanged Ball Valve DN65 PN40", hs_code: "8481.80", qty: 120, carton_l_cm: 54, carton_w_cm: 40, carton_h_cm: 36, carton_kg: 26, pcs_per_carton: 2 },
+          { model: "ACT-E50", demand: "24V 工业电动执行器", name_en: "Electric Valve Actuator 24V", hs_code: "8481.80", qty: 60, carton_l_cm: 46, carton_w_cm: 36, carton_h_cm: 32, carton_kg: 18, pcs_per_carton: 2 },
+        ],
+        inquiry_check: {
+          completeness_score: 67,
+          passed_count: 4,
+          total_checks: 6,
+          passed_items: [
+            { label_zh: "材质规格", label_en: "Specs" },
+            { label_zh: "采购数量", label_en: "Qty" },
+            { label_zh: "CE / 3.1", label_en: "CE / 3.1" },
+            { label_zh: "CIF 鹿特丹", label_en: "CIF Rotterdam" },
+          ],
+          missing_items: [
+            { label_zh: "包装方式", label_en: "Packing" },
+            { label_zh: "期望船期", label_en: "Target ETD" },
+          ],
+          followup_draft_en: "Dear Stefan, thank you for your BV-DN65 & ACT-E50 RFQ (CIF Rotterdam). Please confirm crate vs. carton packing and target ETD.",
+        },
+      },
+      comp: {
+        status: "grounded",
+        answer: "查询到 2 条官方清关与认证规则。",
+        citations: [
+          {
+            rule_id: "EU-TARIFF-8481",
+            hs_code: "8481.80",
+            title: "EU 8481.80 关税与原产地证",
+            source_doc: "EU TARIC Reference Extract · Heading 8481.80",
+            excerpt: "HS 8481.80 钢制阀门欧盟常规关税 2.2%，清关须附 CI、PL、提单及原产地证（CO）。",
+          },
+          {
+            rule_id: "EU-PED-2014-68",
+            hs_code: "8481.80",
+            title: "EU PED 2014/68/EU 承压认证",
+            source_doc: "EU Official Journal · Directive 2014/68/EU (PED) Annex II",
+            excerpt: "DN > 25 承压阀门出口欧盟须附 CE 标志、EU DoC 声明与 EN 10204 3.1 材质书。",
+          },
+        ],
+      },
+    };
+  }
+
+  function formatPackBanner(ctype, recCtype, unfitted) {
+    if (unfitted > 0) {
+      return `${ctype} · ${tr(`溢出 ${unfitted} 箱 · 建议 ${recCtype}`, `Over ${unfitted} ctns · Use ${recCtype}`)}`;
+    }
+    return `${ctype} · ${ctype === recCtype ? tr("可全装 · 推荐", "Fits All · Best") : tr("可全装", "Fits All")}`;
+  }
+
   function renderTryPage(lpState, isAuthed) {
-    if (!lpState.labInput && !lpState.labCleared) {
-      lpState.labInput = AI_SAMPLES[0].text;
+    if (!lpState.labInitDone && !lpState.labCleared && !lpState.labResult) {
+      lpState.labInitDone = true;
       lpState.labSampleIdx = 0;
+      lpState.labInput = AI_SAMPLES[0].text;
+      const initRes = buildInitialValveLabResult();
+      lpState.labResult = initRes;
+      lpState.labBaseQtys = initRes.ai.skus.map(s => Number(s.qty) || 1);
+      lpState.labCtype = pickRecommendedCtype(initRes.ai.skus);
+      lpState.labQtyEdited = false;
     }
     const labBusy = !!lpState.labBusy;
     const labRes = lpState.labResult || null;
     const aiRes = labRes?.ai || null;
     const chk = aiRes?.inquiry_check || {};
     const compRes = labRes?.comp || null;
-    const ctype = lpState.labCtype || (aiRes ? pickRecommendedCtype(aiRes.skus) : "40GP");
-    const pack = aiRes ? buildDynamicPackFromSkus(aiRes.skus, ctype) : null;
     const recCtype = aiRes ? pickRecommendedCtype(aiRes.skus) : "40GP";
+    const ctype = lpState.labCtype || recCtype;
+    const pack = aiRes ? buildDynamicPackFromSkus(aiRes.skus, ctype) : null;
     const replyText = aiRes ? (aiRes.reply_preview_en || chk.followup_draft_en || "") : "";
     const passedN = (chk.passed_items || []).length;
     const missingN = (chk.missing_items || []).length;
@@ -815,24 +867,24 @@ window.LandingView = (() => {
 
     return `
       <div class="lp-page-enter">
-        <section class="lp-subhero tight">
-          <div class="lp-wrap">
+        <section class="lp-subhero tight lp-lab-hero">
+          <div class="lp-wrap lp-wrap-wide">
             <h1>${tr("AI 实测", "AI Lab")}</h1>
           </div>
         </section>
 
-        <section class="lp-section lp-band-alt">
-          <div class="lp-wrap lp-lab-stack">
-            <div class="lp-lab-dock">
+        <section class="lp-section lp-band-alt lp-lab-section">
+          <div class="lp-wrap lp-wrap-wide lp-lab-split">
+            <aside class="lp-lab-dock lp-lab-console">
               <div class="lp-card-top">
                 <strong>${icon("inbox", 15)} ${tr("买方询盘原文", "Buyer Inquiry")}</strong>
-                <div class="lp-preset-bar">
-                  ${AI_SAMPLES.map((sp, idx) => `<button type="button" class="lp-chip ${lpState.labSampleIdx === idx ? "active" : ""}" data-lp-lab-sample="${idx}">${esc(tr(sp.labelZh, sp.labelEn))}</button>`).join("")}
-                </div>
+              </div>
+              <div class="lp-preset-grid">
+                ${AI_SAMPLES.map((sp, idx) => `<button type="button" class="lp-chip ${lpState.labSampleIdx === idx ? "active" : ""}" data-lp-lab-sample="${idx}">${esc(tr(sp.labelZh, sp.labelEn))}</button>`).join("")}
               </div>
               <div class="lp-input-scan-wrap ${labBusy ? "is-scanning" : ""}">
                 ${labBusy ? '<div class="lp-input-scan-beam" aria-hidden="true"></div>' : ""}
-                <textarea id="lpLabInput" class="lp-textarea" rows="6" placeholder="${tr("粘贴任意中英文询盘邮件或 WhatsApp 文本…", "Paste any buyer RFQ email or message…")}">${esc(lpState.labInput)}</textarea>
+                <textarea id="lpLabInput" class="lp-textarea" rows="8" placeholder="${tr("粘贴任意中英文询盘邮件或 WhatsApp 文本…", "Paste any buyer RFQ email or message…")}">${esc(lpState.labInput)}</textarea>
               </div>
               <div class="lp-lab-dock-foot">
                 <div class="chip-row">
@@ -843,156 +895,166 @@ window.LandingView = (() => {
                   ${icon("sparkles", 14)} ${labBusy ? tr("分析中…", "Analyzing…") : tr("开始分析", "Analyze")} <span class="lp-arrow" aria-hidden="true">→</span>
                 </button>
               </div>
-            </div>
+            </aside>
 
-            ${!labBusy && lpState.labError ? `
-              <div class="lp-lab-dock lp-lab-alert" role="alert">
-                <div class="lp-card-top">
-                  <strong>${icon("alert", 15)} ${tr("分析未完成", "Analysis incomplete")}</strong>
-                  <span class="lp-pill warn">${lpState.labError === "timeout" ? tr("响应超时", "Timed out") : tr("服务异常", "Service error")}</span>
-                </div>
-                <p class="lp-lab-alert-text">${lpState.labError === "timeout"
-                  ? tr(`引擎在 ${Math.round(LAB_PARSE_TIMEOUT_MS / 1000)} 秒内没有返回，输入内容已保留，可稍后再点「开始分析」。`, `The engine did not respond within ${Math.round(LAB_PARSE_TIMEOUT_MS / 1000)}s. Your input is kept — press Analyze again in a moment.`)
-                  : tr("引擎暂时不可用，输入内容已保留，可稍后再点「开始分析」。", "The engine is temporarily unavailable. Your input is kept — press Analyze again in a moment.")}</p>
-              </div>
-            ` : ""}
-
-            ${labBusy ? `
-              <div class="lp-lab-dock" data-scan-tab="lab">
-                <div class="lp-card-top">
-                  <strong>${tr("实时引擎联动中", "Running 4 AI Engines")}</strong>
-                  <span class="lp-pill accent">${tr("分析中…", "Running…")}</span>
-                </div>
-                <div class="lp-scan-bar-track"><div class="lp-scan-bar-fill"></div></div>
-                <div class="lp-lab-pipeline">
-                  ${PIPELINE_STEPS.map((lbl, idx) => {
-                    const cls = idx < phase ? "done" : (idx === phase ? "active" : "");
-                    const mark = idx < phase ? "✓" : String(idx + 1);
-                    return `<div class="lp-scan-step ${cls}" data-scan-step="${idx}"><span class="lp-scan-dot">${mark}</span><span>${esc(lbl)}</span></div>`;
-                  }).join("")}
-                </div>
-                <div class="lp-lab-bento" aria-hidden="true">
-                  <div class="lp-scan-skel" style="height:132px"></div>
-                  <div class="lp-scan-skel" style="height:132px"></div>
-                  <div class="lp-scan-skel" style="height:132px"></div>
-                  <div class="lp-scan-skel" style="height:132px"></div>
-                </div>
-              </div>
-            ` : (labRes && aiRes ? `
-              <div class="lp-lab-head-row">
-                <div class="chip-row">
-                  <strong>${tr("全链路分析结果", "Analysis Output")}</strong>
-                  ${lpState.labElapsed ? `<span class="lp-pill accent">${icon("sparkles", 11)} ${esc(lpState.labElapsed)}</span>` : ""}
-                  <span class="lp-pill">${tr("4 步完成", "4 steps done")}</span>
-                  ${lpState.labStale ? `<span class="lp-pill warn">${tr("输入已改 · 点击上方重测", "Input Edited")}</span>` : ""}
-                </div>
-                <button type="button" class="lp-try-reset-btn" id="lpLabResetBtn">${icon("rotateCcw", 13)} ${tr("重置结果", "Reset")}</button>
-              </div>
-
-              <div class="lp-lab-bento lp-try-revealed">
-                <article class="lp-lab-card lp-res-item" style="--ri:0">
+            <div class="lp-lab-out" id="lpLabOutPane">
+              ${!labBusy && lpState.labError ? `
+                <div class="lp-lab-dock lp-lab-alert" role="alert">
                   <div class="lp-card-top">
-                    <strong>${tr("01 · 拆单与 SKU", "01 · Parsed RFQ & SKUs")}</strong>
-                    <span class="lp-pill accent">${tr("完整度", "Score")} ${scoreN}%</span>
+                    <strong>${icon("alert", 15)} ${tr("分析未完成", "Analysis incomplete")}</strong>
+                    <span class="lp-pill warn">${lpState.labError === "timeout" ? tr("响应超时", "Timed out") : tr("服务异常", "Service error")}</span>
                   </div>
-                  <div class="lp-score">
-                    <div class="lp-score-track"><i style="width:${scoreN}%"></i></div>
-                    <div class="lp-score-legend"><span>${tr("已确认", "Confirmed")} <b>${passedN}</b></span><span>${tr("待补", "Missing")} <b>${missingN}</b></span></div>
-                  </div>
-                  <div class="lp-meta-grid">
-                    <div class="lp-meta-cell"><span>${tr("买方", "Buyer")}</span><strong>${esc(aiRes.customer_name || "—")}</strong></div>
-                    <div class="lp-meta-cell"><span>${tr("目的港", "Port")}</span><strong>${esc(aiRes.destination_port || "—")}</strong></div>
-                    <div class="lp-meta-cell"><span>${tr("条款", "Incoterm")}</span><strong>${esc(aiRes.incoterm || "—")}</strong></div>
-                    <div class="lp-meta-cell"><span>${tr("币种", "Currency")}</span><strong>${esc(aiRes.currency || "USD")}</strong></div>
-                  </div>
-                  <div class="table-scroll lp-tbl-box">
-                    <table class="lp-tbl">
-                      <thead><tr><th>SKU</th><th>${tr("品名", "Item")}</th><th>${tr("数量", "Qty")}</th><th>HS</th></tr></thead>
-                      <tbody>${(aiRes.skus || []).slice(0, 4).map(s => `<tr><td><strong>${esc(s.model)}</strong></td><td>${esc(s.name_en || s.demand)}</td><td>${esc(s.qty)}</td><td><span class="lp-pill">${esc(s.hs_code || "—")}</span></td></tr>`).join("")}</tbody>
-                    </table>
-                  </div>
-                  <div class="lp-gap-bar">
-                    ${(chk.passed_items || []).slice(0, 4).map(it => `<span class="lp-pill accent">✓ ${esc(tr(it.label_zh, it.label_en))}</span>`).join("")}
-                    ${(chk.missing_items || []).map(it => `<span class="lp-pill warn">! ${esc(tr(it.label_zh, it.label_en))}</span>`).join("")}
-                  </div>
-                </article>
+                  <p class="lp-lab-alert-text">${lpState.labError === "timeout"
+                    ? tr(`引擎在 ${Math.round(LAB_PARSE_TIMEOUT_MS / 1000)} 秒内没有返回，输入内容已保留，可稍后再点「开始分析」。`, `The engine did not respond within ${Math.round(LAB_PARSE_TIMEOUT_MS / 1000)}s. Your input is kept — press Analyze again in a moment.`)
+                    : tr("引擎暂时不可用，输入内容已保留，可稍后再点「开始分析」。", "The engine is temporarily unavailable. Your input is kept — press Analyze again in a moment.")}</p>
+                </div>
+              ` : ""}
 
-                <article class="lp-lab-card lp-res-item" style="--ri:1">
+              ${labBusy ? `
+                <div class="lp-lab-dock" data-scan-tab="lab">
                   <div class="lp-card-top">
-                    <strong>${tr("02 · 目的国清关法规", "02 · Destination Compliance")}</strong>
-                    <span class="lp-pill ${compRes?.status === "grounded" ? "accent" : "bad"}">
-                      ${compRes?.status === "grounded" ? tr("官方有据", "Grounded") : tr("无据拒答", "Refused")}
-                    </span>
+                    <strong>${tr("实时引擎联动中", "Running 4 AI Engines")}</strong>
+                    <span class="lp-pill accent">${tr("分析中…", "Running…")}</span>
                   </div>
-                  ${(compRes?.citations || []).length ? `
-                    <div class="lp-pv-list">
-                      ${compRes.citations.slice(0, 3).map(c => `
-                        <div class="lp-cite-card">
-                          <div class="lp-cite-head">
-                            <strong>${esc(c.title || c.rule_id)}</strong>
-                            <span class="lp-pill">${esc(c.rule_id)} · HS ${esc(c.hs_code || "—")}</span>
+                  <div class="lp-scan-bar-track"><div class="lp-scan-bar-fill"></div></div>
+                  <div class="lp-lab-pipeline">
+                    ${PIPELINE_STEPS.map((lbl, idx) => {
+                      const cls = idx < phase ? "done" : (idx === phase ? "active" : "");
+                      const mark = idx < phase ? "✓" : String(idx + 1);
+                      return `<div class="lp-scan-step ${cls}" data-scan-step="${idx}"><span class="lp-scan-dot">${mark}</span><span>${esc(lbl)}</span></div>`;
+                    }).join("")}
+                  </div>
+                  <div class="lp-lab-bento" aria-hidden="true">
+                    <div class="lp-scan-skel" style="height:210px"></div>
+                    <div class="lp-scan-skel" style="height:210px"></div>
+                    <div class="lp-scan-skel" style="height:210px"></div>
+                    <div class="lp-scan-skel" style="height:210px"></div>
+                  </div>
+                </div>
+              ` : (labRes && aiRes ? `
+                <div class="lp-lab-head-row">
+                  <div class="chip-row">
+                    <strong>${tr("全链路分析结果", "Analysis Output")}</strong>
+                    ${lpState.labElapsed
+                      ? `<span class="lp-pill accent">${icon("sparkles", 11)} ${esc(lpState.labElapsed)}</span>`
+                      : `<span class="lp-pill">${tr("4 引擎联动", "4 Engines Live")}</span>`}
+                    <span class="lp-pill warn" id="lpLabStalePill" ${lpState.labStale ? "" : "hidden"}>${tr("输入已改 · 点左侧重测", "Input Edited")}</span>
+                    <span class="lp-pill accent" id="lpQtyEditedPill" ${lpState.labQtyEdited ? "" : "hidden"}>${tr("数量已调 · 3D 已重算", "Qty Adjusted")}</span>
+                  </div>
+                  <button type="button" class="lp-try-reset-btn" id="lpLabResetQtyBtn" ${lpState.labQtyEdited ? "" : "hidden"}>${icon("rotateCcw", 13)} ${tr("还原数量", "Reset Qty")}</button>
+                </div>
+
+                <div class="lp-lab-bento lp-try-revealed">
+                  <article class="lp-lab-card lp-res-item" style="--ri:0">
+                    <div class="lp-card-top">
+                      <strong>${tr("01 · 拆单与 SKU", "01 · Parsed RFQ & SKUs")}</strong>
+                      <span class="lp-pill accent">${tr("完整度", "Score")} ${scoreN}%</span>
+                    </div>
+                    <div class="lp-score">
+                      <div class="lp-score-track"><i style="width:${scoreN}%"></i></div>
+                      <div class="lp-score-legend"><span>${tr("已确认", "Confirmed")} <b>${passedN}</b></span><span>${tr("待补", "Missing")} <b>${missingN}</b></span></div>
+                    </div>
+                    <div class="lp-meta-grid">
+                      <div class="lp-meta-cell"><span>${tr("买方", "Buyer")}</span><strong>${esc(aiRes.customer_name || "—")}</strong></div>
+                      <div class="lp-meta-cell"><span>${tr("目的港", "Port")}</span><strong>${esc(aiRes.destination_port || "—")}</strong></div>
+                      <div class="lp-meta-cell"><span>${tr("条款", "Incoterm")}</span><strong>${esc(aiRes.incoterm || "—")}</strong></div>
+                      <div class="lp-meta-cell"><span>${tr("币种", "Currency")}</span><strong>${esc(aiRes.currency || "USD")}</strong></div>
+                    </div>
+                    <div class="lp-sku-edit-list">
+                      ${(aiRes.skus || []).slice(0, 4).map((s, idx) => `
+                        <div class="lp-sku-edit-row">
+                          <div class="lp-sku-edit-meta">
+                            <div class="lp-sku-edit-top">
+                              <strong>${esc(s.model)}</strong>
+                              <span class="lp-pill">${esc(s.hs_code || "—")}</span>
+                            </div>
+                            <span class="lp-sku-edit-name">${esc(s.name_en || s.demand)}</span>
                           </div>
-                          <p>${esc(c.excerpt || "")}</p>
-                          <span>${esc(c.source_doc || "")}</span>
+                          <div class="lp-qty-ctrl" aria-label="${tr("采购数量", "Order Quantity")}">
+                            <button type="button" class="lp-qty-btn" data-sku-step="-1" data-sku-idx="${idx}" aria-label="${tr("减少数量", "Decrease quantity")}">−</button>
+                            <input type="number" min="1" max="99999" class="lp-qty-inp" data-sku-qty="${idx}" value="${Math.max(1, Number(s.qty) || 1)}" aria-label="${esc(s.model)} ${tr("数量", "quantity")}" />
+                            <button type="button" class="lp-qty-btn" data-sku-step="1" data-sku-idx="${idx}" aria-label="${tr("增加数量", "Increase quantity")}">+</button>
+                          </div>
                         </div>`).join("")}
-                    </div>` : `
-                    <div class="lp-ai-a guard">
-                      <div class="lp-ai-a-head">
-                        <strong>${icon("lock", 13)} ${tr("未收录国家/规则 · 已主动拒答防编造", "Uncovered Country · Refused")}</strong>
+                    </div>
+                    <div class="lp-gap-bar">
+                      ${(chk.passed_items || []).slice(0, 4).map(it => `<span class="lp-pill accent">✓ ${esc(tr(it.label_zh, it.label_en))}</span>`).join("")}
+                      ${(chk.missing_items || []).map(it => `<span class="lp-pill warn">! ${esc(tr(it.label_zh, it.label_en))}</span>`).join("")}
+                    </div>
+                  </article>
+
+                  <article class="lp-lab-card lp-res-item" style="--ri:1">
+                    <div class="lp-card-top">
+                      <strong>${tr("02 · 目的国清关法规", "02 · Destination Compliance")}</strong>
+                      <span class="lp-pill ${compRes?.status === "grounded" ? "accent" : "bad"}">
+                        ${compRes?.status === "grounded" ? tr("官方有据", "Grounded") : tr("无据拒答", "Refused")}
+                      </span>
+                    </div>
+                    ${(compRes?.citations || []).length ? `
+                      <div class="lp-pv-list">
+                        ${compRes.citations.slice(0, 3).map(c => `
+                          <div class="lp-cite-card">
+                            <div class="lp-cite-head">
+                              <strong>${esc(c.title || c.rule_id)}</strong>
+                              <span class="lp-pill">${esc(c.rule_id)} · HS ${esc(c.hs_code || "—")}</span>
+                            </div>
+                            <p>${esc(c.excerpt || "")}</p>
+                            <span>${esc(c.source_doc || "")}</span>
+                          </div>`).join("")}
+                      </div>` : `
+                      <div class="lp-ai-a guard">
+                        <div class="lp-ai-a-head">
+                          <strong>${icon("lock", 13)} ${tr("未收录国家/规则 · 已主动拒答防编造", "Uncovered Country · Refused")}</strong>
+                        </div>
+                        <div style="font-size:12.6px;color:var(--lp-ink);margin-top:6px;line-height:1.6">${esc(compRes?.answer || tr("当前知识库未收录该目的国官方条文，系统拒绝编造税率或认证要求。", "No verified official rule found; refused to fabricate tariff or certification requirements."))}</div>
+                      </div>`}
+                  </article>
+
+                  <article class="lp-lab-card lp-res-item" style="--ri:2">
+                    <div class="lp-card-top">
+                      <strong>${tr("03 · 英文补问函", "03 · Follow-Up Reply")}</strong>
+                      <span class="lp-pill ${missingN ? "warn" : "accent"}">${missingN ? tr(`待补 ${missingN} 项`, `${missingN} to confirm`) : tr("要素完整", "Complete")}</span>
+                    </div>
+                    <div class="lp-mail-draft">
+                      <div class="lp-mail-row"><span>To</span><b>${esc(aiRes.customer_name || "—")}</b></div>
+                      <div class="lp-mail-body">${esc(replyText || tr("询盘要素完整，可直接报价。", "All key specs present — ready to quote."))}</div>
+                      <div class="lp-lab-card-foot">
+                        <button type="button" class="lp-btn lp-btn-glass sm" id="lpLabCopyReplyBtn">${icon("copy", 13)} <span id="lpLabCopyLabel">${lpState.labCopied ? tr("已复制 ✓", "Copied ✓") : tr("复制回复", "Copy")}</span></button>
                       </div>
-                      <div style="font-size:12.6px;color:var(--lp-ink);margin-top:6px;line-height:1.6">${esc(compRes?.answer || tr("当前知识库未收录该目的国官方条文，系统拒绝编造税率或认证要求。", "No verified official rule found; refused to fabricate tariff or certification requirements."))}</div>
-                    </div>`}
-                </article>
+                    </div>
+                  </article>
 
-                <article class="lp-lab-card lp-res-item" style="--ri:2">
-                  <div class="lp-card-top">
-                    <strong>${tr("03 · 英文补问函", "03 · Follow-Up Reply")}</strong>
-                    <span class="lp-pill ${missingN ? "warn" : "accent"}">${missingN ? tr(`待补 ${missingN} 项`, `${missingN} to confirm`) : tr("要素完整", "Complete")}</span>
-                  </div>
-                  <div class="lp-mail-draft">
-                    <div class="lp-mail-row"><span>To</span><b>${esc(aiRes.customer_name || "—")}</b></div>
-                    <div class="lp-mail-body">${esc(replyText || tr("询盘要素完整，可直接报价。", "All key specs present — ready to quote."))}</div>
-                    <div class="lp-lab-card-foot">
-                      <button type="button" class="lp-btn lp-btn-glass sm" id="lpLabCopyReplyBtn">${icon("copy", 13)} ${lpState.labCopied ? tr("已复制 ✓", "Copied ✓") : tr("复制回复", "Copy")}</button>
+                  <article class="lp-lab-card lp-res-item" style="--ri:3">
+                    <div class="lp-card-top">
+                      <strong>${tr("04 · 3D 装柜预估", "04 · 3D Load Estimate")}</strong>
+                      <div class="lp-seg">
+                        ${["20GP", "40GP", "40HQ"].map(ct => `<button type="button" class="${ctype === ct ? "active" : ""}" data-lab-ctype="${ct}">${ct}${ct === recCtype ? " ★" : ""}</button>`).join("")}
+                      </div>
                     </div>
-                  </div>
-                </article>
-
-                <article class="lp-lab-card lp-res-item" style="--ri:3">
-                  <div class="lp-card-top">
-                    <strong>${tr("04 · 3D 装柜预估", "04 · 3D Load Estimate")}</strong>
-                    <div class="lp-seg">
-                      ${["20GP", "40GP", "40HQ"].map(ct => `<button type="button" class="${ctype === ct ? "active" : ""}" data-lab-ctype="${ct}">${ct}${ct === recCtype ? " ★" : ""}</button>`).join("")}
+                    <div class="lp-lab-pack-kpis">
+                      <div class="lp-pv-kpi"><span>${tr("装载率", "Volume")}</span><strong id="lpPackVol">${esc(pack.meta.vol)}</strong></div>
+                      <div class="lp-pv-kpi"><span>${tr("装箱数", "Cartons")}</span><strong id="lpPackCtns" class="${pack.meta.unfitted > 0 ? "warn-ink" : "accent"}">${pack.meta.totalPlaced}/${pack.meta.totalReq}</strong></div>
+                      <div class="lp-pv-kpi"><span>${tr("预估毛重", "Weight")}</span><strong id="lpPackKg">${esc(pack.meta.kg)}</strong></div>
                     </div>
-                  </div>
-                  <div class="lp-lab-pack-kpis">
-                    <div class="lp-pv-kpi"><span>${tr("装载率", "Volume")}</span><strong>${esc(pack.meta.vol)}</strong></div>
-                    <div class="lp-pv-kpi"><span>${tr("装箱数", "Cartons")}</span><strong class="${pack.meta.unfitted > 0 ? "" : "accent"}">${pack.meta.totalPlaced}/${pack.meta.totalReq}</strong></div>
-                    <div class="lp-pv-kpi"><span>${tr("预估毛重", "Weight")}</span><strong>${esc(pack.meta.kg)}</strong></div>
-                  </div>
-                  <div class="lp-pv-3d" style="min-height:210px">
-                    <div class="lp-pv-3d-top">
-                      <span>${ctype} · ${pack.meta.unfitted > 0 ? tr(`溢出 ${pack.meta.unfitted} 箱`, `Over ${pack.meta.unfitted} ctns`) : tr("可全装 · 推荐", "Fits All")}</span>
-                      <span>${tr("拖拽旋转", "Drag")}</span>
+                    <div class="lp-pv-3d" style="min-height:200px">
+                      <div class="lp-pv-3d-top">
+                        <span id="lpPackBanner">${esc(formatPackBanner(ctype, recCtype, pack.meta.unfitted))}</span>
+                        <span>${tr("拖拽旋转", "Drag")}</span>
+                      </div>
+                      <canvas id="lpLabCanvas"></canvas>
                     </div>
-                    <canvas id="lpLabCanvas"></canvas>
+                  </article>
+                </div>
+              ` : `
+                <div class="lp-lab-dock lp-lab-empty-card" id="lpLabClearedState">
+                  <strong>${icon("inbox", 16)} ${tr("等待输入买方询盘", "Ready for Buyer Inquiry")}</strong>
+                  <p>${tr("在左侧粘贴询盘原文后点击「开始分析」，或直接载入示例询盘。", "Paste an inquiry on the left and press Analyze, or load a sample.")}</p>
+                  <div>
+                    <button type="button" class="lp-btn lp-btn-glass" id="lpLabLoadDefaultBtn">${tr("载入默认示例", "Load Default Sample")}</button>
                   </div>
-                </article>
-              </div>
-            ` : `
-              <div class="lp-lab-bento">
-                ${LAB_BP.map(b => `
-                  <div class="lp-lab-card blueprint">
-                    <div class="lp-bp-head">
-                      <span class="lp-bp-ico">${icon(b.icon, 16)}</span>
-                      <strong>${tr(b.zh, b.en)}</strong>
-                      <span class="lp-lab-bp-num">${b.num}</span>
-                    </div>
-                    <div class="lp-bp-ghost" aria-hidden="true">${renderGhost(b.ghost)}</div>
-                    <div class="lp-lab-bp-desc">${tr(b.dZh, b.dEn)}</div>
-                  </div>`).join("")}
-              </div>
-            `)}
+                </div>
+              `)}
+            </div>
           </div>
         </section>
 
@@ -1191,16 +1253,54 @@ window.LandingView = (() => {
       });
     };
 
-    // 点「开始分析」后把视线带到进度/结果区：进度卡片在首屏下方，不滚就看不到引擎在跑
+    // 窄屏上下堆叠时，点「开始分析」后平滑滚到右侧/下方进度与结果区；桌面端左右并排已在视口上半部则不跳屏
     const scrollLabIntoView = (el) => {
       if (!el || lpState.page !== "try") return;
       const rect = el.getBoundingClientRect();
       const vh = window.innerHeight || 0;
-      if (rect.top >= 0 && rect.top <= vh * 0.5) return; // 目标已在视野上半部，不打扰
+      if (rect.top >= 0 && rect.top <= vh * 0.55) return;
       el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
     };
     const scrollLabResultIntoView = () => {
       scrollLabIntoView(root.querySelector(".lp-lab-alert") || root.querySelector(".lp-lab-head-row") || root.querySelector('[data-scan-tab="lab"]'));
+    };
+
+    let labPackRef = null;
+    let redrawLabCanvas = null;
+
+    const syncLabPackDom = () => {
+      const skus = lpState.labResult?.ai?.skus;
+      if (!Array.isArray(skus) || !skus.length) return;
+      lpState.labQtyEdited = skus.some((s, i) => Number(s.qty) !== Number(lpState.labBaseQtys?.[i] ?? s.qty));
+      const recCtype = pickRecommendedCtype(skus);
+      const ctype = lpState.labCtype || recCtype;
+      lpState.labCtype = ctype;
+      const nextPack = buildDynamicPackFromSkus(skus, ctype);
+      labPackRef = nextPack;
+
+      root.querySelectorAll("[data-lab-ctype]").forEach(b => {
+        const ct = b.dataset.labCtype;
+        b.classList.toggle("active", ct === ctype);
+        b.textContent = `${ct}${ct === recCtype ? " ★" : ""}`;
+      });
+      const volEl = document.getElementById("lpPackVol");
+      if (volEl) volEl.textContent = nextPack.meta.vol;
+      const ctnsEl = document.getElementById("lpPackCtns");
+      if (ctnsEl) {
+        ctnsEl.textContent = `${nextPack.meta.totalPlaced}/${nextPack.meta.totalReq}`;
+        ctnsEl.className = nextPack.meta.unfitted > 0 ? "warn-ink" : "accent";
+      }
+      const kgEl = document.getElementById("lpPackKg");
+      if (kgEl) kgEl.textContent = nextPack.meta.kg;
+      const banEl = document.getElementById("lpPackBanner");
+      if (banEl) banEl.textContent = formatPackBanner(ctype, recCtype, nextPack.meta.unfitted);
+
+      const qtyPill = document.getElementById("lpQtyEditedPill");
+      if (qtyPill) qtyPill.hidden = !lpState.labQtyEdited;
+      const resetQtyBtn = document.getElementById("lpLabResetQtyBtn");
+      if (resetQtyBtn) resetQtyBtn.hidden = !lpState.labQtyEdited;
+
+      if (redrawLabCanvas) redrawLabCanvas();
     };
 
     const triggerLabRun = async () => {
@@ -1218,8 +1318,8 @@ window.LandingView = (() => {
       rerender();
       scrollLabIntoView(root.querySelector('[data-scan-tab="lab"]'));
 
-      const minMs = reduced ? 240 : 1080;
-      const marks = reduced ? [60, 120, 180] : [260, 540, 820];
+      const minMs = reduced ? 240 : 960;
+      const marks = reduced ? [60, 120, 180] : [230, 480, 730];
       marks.forEach((ms, i) => {
         scheduleTryTimer(() => {
           if (mySeq !== trySeq.rfq || lpState.page !== "try") return;
@@ -1249,10 +1349,14 @@ window.LandingView = (() => {
           ? await window.AiDemoStudio.parseInquiry(txt, parseFetcher)
           : await parseFetcher();
         if (!ai) return null;
+        const clonedAi = {
+          ...ai,
+          skus: Array.isArray(ai.skus) ? ai.skus.map(s => ({ ...s })) : [],
+        };
         const sampleHint = lpState.labSampleIdx >= 0 ? (AI_SAMPLES[lpState.labSampleIdx]?.compHint || "") : "";
-        const countryHint = sampleHint || ai.buyer_country || "";
-        const skuSummary = (ai.skus || []).map(s => `${s.name_en || s.demand || s.model} HS ${s.hs_code || ""}`).join(" ");
-        const compQuery = `${countryHint} ${ai.destination_port || ""} ${skuSummary} ${txt.slice(0, 180)}`.trim();
+        const countryHint = sampleHint || clonedAi.buyer_country || "";
+        const skuSummary = clonedAi.skus.map(s => `${s.name_en || s.demand || s.model} HS ${s.hs_code || ""}`).join(" ");
+        const compQuery = `${countryHint} ${clonedAi.destination_port || ""} ${skuSummary} ${txt.slice(0, 180)}`.trim();
         let comp = null;
         try {
           const cr = await fetch("/api/cases/valve-de-2026/compliance", {
@@ -1263,7 +1367,7 @@ window.LandingView = (() => {
           });
           if (cr.ok) comp = await cr.json();
         } catch {}
-        return { ai, comp };
+        return { ai: clonedAi, comp };
       };
 
       const minWait = new Promise(resolve => scheduleTryTimer(resolve, minMs));
@@ -1282,6 +1386,8 @@ window.LandingView = (() => {
       if (result && result.ai && !result.ai.error) {
         lpState.labElapsed = `${Math.max(0.3, (performance.now() - t0) / 1000).toFixed(1)}s`;
         lpState.labResult = result;
+        lpState.labBaseQtys = (result.ai.skus || []).map(s => Number(s.qty) || 1);
+        lpState.labQtyEdited = false;
         lpState.labCtype = pickRecommendedCtype(result.ai.skus);
         lpState.labError = "";
       } else {
@@ -1302,6 +1408,11 @@ window.LandingView = (() => {
       if (run && !lpState.labBusy) run.disabled = v.trim().length < 6;
       const clr = document.getElementById("lpLabClearBtn");
       if (clr) clr.hidden = v.length === 0;
+      const stalePill = document.getElementById("lpLabStalePill");
+      if (stalePill) stalePill.hidden = !lpState.labStale;
+      root.querySelectorAll("[data-lp-lab-sample]").forEach((chip, i) => {
+        chip.classList.toggle("active", lpState.labSampleIdx === i);
+      });
     };
     const labInp = document.getElementById("lpLabInput");
     on(labInp, "input", e => {
@@ -1325,10 +1436,8 @@ window.LandingView = (() => {
       lpState.labInput = sp.text;
       lpState.labCleared = false;
       lpState.labError = "";
-      lpState.labResult = null;
-      lpState.labStale = false;
-      lpState.labCopied = false;
-      rerender();
+      if (labInp) labInp.value = sp.text;
+      triggerLabRun();
     }));
     on(document.getElementById("lpLabRunBtn"), "click", triggerLabRun);
     on(document.getElementById("lpLabClearBtn"), "click", () => {
@@ -1338,22 +1447,73 @@ window.LandingView = (() => {
       lpState.labCleared = true;
       lpState.labError = "";
       lpState.labResult = null;
+      lpState.labBaseQtys = null;
+      lpState.labQtyEdited = false;
       lpState.labStale = false;
       lpState.labCopied = false;
       rerender();
       document.getElementById("lpLabInput")?.focus();
     });
-    on(document.getElementById("lpLabResetBtn"), "click", () => {
+    on(document.getElementById("lpLabLoadDefaultBtn"), "click", () => {
       cancelBusyState();
-      lpState.labResult = null;
+      lpState.labCleared = false;
+      lpState.labSampleIdx = 0;
+      lpState.labInput = AI_SAMPLES[0].text;
+      const initRes = buildInitialValveLabResult();
+      lpState.labResult = initRes;
+      lpState.labBaseQtys = initRes.ai.skus.map(s => Number(s.qty) || 1);
+      lpState.labQtyEdited = false;
+      lpState.labCtype = pickRecommendedCtype(initRes.ai.skus);
       lpState.labError = "";
       lpState.labStale = false;
       lpState.labCopied = false;
       rerender();
     });
+    on(document.getElementById("lpLabResetQtyBtn"), "click", () => {
+      const skus = lpState.labResult?.ai?.skus;
+      if (!Array.isArray(skus)) return;
+      skus.forEach((s, i) => {
+        s.qty = Math.max(1, Number(lpState.labBaseQtys?.[i] ?? s.qty ?? 1));
+        const inp = root.querySelector(`[data-sku-qty="${i}"]`);
+        if (inp) inp.value = String(s.qty);
+      });
+      lpState.labCtype = pickRecommendedCtype(skus);
+      syncLabPackDom();
+    });
+    root.querySelectorAll("[data-sku-step]").forEach(btn => on(btn, "click", () => {
+      const idx = Number(btn.dataset.skuIdx);
+      const dir = Number(btn.dataset.skuStep) || 0;
+      const sku = lpState.labResult?.ai?.skus?.[idx];
+      if (!sku || !dir) return;
+      const cur = Math.max(1, Number(sku.qty) || 1);
+      const step = cur >= 1000 ? 400 : (cur >= 100 ? 120 : 30);
+      const next = Math.max(1, Math.min(99999, cur + dir * step));
+      sku.qty = next;
+      const inp = root.querySelector(`[data-sku-qty="${idx}"]`);
+      if (inp) inp.value = String(next);
+      syncLabPackDom();
+    }));
+    root.querySelectorAll("[data-sku-qty]").forEach(inp => on(inp, "input", () => {
+      const idx = Number(inp.dataset.skuQty);
+      const sku = lpState.labResult?.ai?.skus?.[idx];
+      if (!sku) return;
+      const raw = parseInt(inp.value, 10);
+      if (!Number.isFinite(raw) || raw < 1) return;
+      sku.qty = Math.min(99999, raw);
+      syncLabPackDom();
+    }));
+    root.querySelectorAll("[data-sku-qty]").forEach(inp => on(inp, "blur", () => {
+      const idx = Number(inp.dataset.skuQty);
+      const sku = lpState.labResult?.ai?.skus?.[idx];
+      if (!sku) return;
+      const clamped = Math.max(1, Math.min(99999, parseInt(inp.value, 10) || Number(sku.qty) || 1));
+      sku.qty = clamped;
+      inp.value = String(clamped);
+      syncLabPackDom();
+    }));
     root.querySelectorAll("[data-lab-ctype]").forEach(b => on(b, "click", () => {
       lpState.labCtype = b.dataset.labCtype;
-      rerender();
+      syncLabPackDom();
     }));
     on(document.getElementById("lpLabCopyReplyBtn"), "click", async () => {
       const ai = lpState.labResult?.ai;
@@ -1361,30 +1521,32 @@ window.LandingView = (() => {
       if (!txt) return;
       try { await navigator.clipboard.writeText(txt); } catch {}
       lpState.labCopied = true;
-      rerender();
+      const lbl = document.getElementById("lpLabCopyLabel");
+      if (lbl) lbl.textContent = tr("已复制 ✓", "Copied ✓");
     });
 
     let canvasCleanup = null;
     const canvas = document.getElementById("lpLabCanvas") || document.getElementById("lpHeroCanvas");
-    const pack = canvas && window.Pack3DRenderer
+    labPackRef = canvas && window.Pack3DRenderer
       ? (canvas.id === "lpLabCanvas" && lpState.labResult?.ai
         ? buildDynamicPackFromSkus(lpState.labResult.ai.skus, lpState.labCtype || "40GP")
         : buildSamplePack(lpState.pvCtype || "40GP"))
       : null;
-    if (canvas && pack) {
+    if (canvas && labPackRef) {
       let dragging = false, lx = 0, ly = 0, drawPending = false;
       let autoSpin = !prefersReducedMotion();
       let inView = true;
       let spinRaf = 0;
       const draw = () => {
         drawPending = false;
-        if (canvas.isConnected) window.Pack3DRenderer.drawContainer(canvas, pack, cam);
+        if (canvas.isConnected && labPackRef) window.Pack3DRenderer.drawContainer(canvas, labPackRef, cam);
       };
       const scheduleDraw = () => {
         if (drawPending) return;
         drawPending = true;
         rafId = requestAnimationFrame(draw);
       };
+      redrawLabCanvas = scheduleDraw;
       const spin = () => {
         spinRaf = 0;
         if (!autoSpin || !canvas.isConnected || document.hidden || !inView) return;
