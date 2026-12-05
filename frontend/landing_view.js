@@ -7,6 +7,7 @@ window.LandingView = (() => {
   let assetsWarmed = false;
   const cam = { yaw: 0.56, pitch: 0.40, zoom: 1.04 };
   const trySeq = { rfq: 0, bidding: 0, comms: 0, compliance: 0, pack: 0, pdf: 0 };
+  let labAbort = null; // 模块级：bind() 每次重绘都会新建闭包，控制器必须跨实例可见
   const tryTimers = new Set();
   const clearTryTimers = () => {
     tryTimers.forEach(id => clearTimeout(id));
@@ -20,10 +21,10 @@ window.LandingView = (() => {
   const prefersReducedMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   const TELE_PILLARS = [
-    { key: "rfq", zh: "询盘拆单", en: "RFQ Parsing" },
-    { key: "copilot", zh: "分权 AI 助手", en: "Scoped AI Assistant" },
-    { key: "audit", zh: "审单与合规", en: "Audit & Compliance" },
-    { key: "pack", zh: "脱敏与 3D 排柜", en: "Clean PDF & 3D Load" },
+    { key: "rfq", icon: "inbox", zh: "询盘拆单", en: "RFQ Parsing" },
+    { key: "copilot", icon: "lock", zh: "分权 AI 助手", en: "Scoped AI Assistant" },
+    { key: "audit", icon: "fileShield", zh: "审单与合规", en: "Audit & Compliance" },
+    { key: "pack", icon: "cube", zh: "脱敏与 3D 排柜", en: "Clean PDF & 3D Load" },
   ];
 
   const NAV_PAGES = [
@@ -298,7 +299,7 @@ window.LandingView = (() => {
             </button>
             <button class="icon-btn theme-btn" id="extThemeBtn" title="${tr("切换深浅色模式", "Switch Theme")}" aria-label="Switch Theme">${isDark ? icon("sun", 15) : icon("moon", 15)}</button>
             ${!isAuthed ? `<button class="lp-btn lp-btn-nav-ghost" id="lpLoginBtn" type="button">${tr("登录", "Sign in")}</button>` : ""}
-            <button class="lp-btn lp-btn-cobalt" id="lpStartBtn" type="button">${tr("进入工作台", "Open Workspace")} →</button>
+            <button class="lp-btn lp-btn-cobalt" id="lpStartBtn" type="button">${tr("进入工作台", "Open Workspace")} <span class="lp-arrow" aria-hidden="true">→</span></button>
           </div>
         </div>
         <nav class="lp-mobile-tabs" aria-label="Mobile Navigation">
@@ -332,13 +333,13 @@ window.LandingView = (() => {
 
         <div class="lp-wrap lp-sunset-inner">
           <div class="lp-sunset-cta">
-            <div>
-              <h2 style="margin:0">${isAuthed ? tr("回到工作台", "Back to Workspace") : tr("即刻体验外贸全流程", "Try the Full Workflow")}</h2>
+            <div class="lp-sunset-copy">
+              <h2>${isAuthed ? tr("回到工作台", "Back to Workspace") : tr("即刻体验外贸全流程", "Try the Full Workflow")}</h2>
             </div>
             <div class="lp-hero-cta" style="margin:0">
               ${isAuthed
-                ? `<button class="lp-btn lp-btn-cobalt lp-btn-lg" data-lp-go="workspace" type="button">${tr("进入工作台", "Open Workspace")} →</button>`
-                : `<button class="lp-btn lp-btn-cobalt lp-btn-lg" data-lp-go="demo" type="button">${tr("进入工作台", "Open Workspace")} →</button>
+                ? `<button class="lp-btn lp-btn-cobalt lp-btn-lg" data-lp-go="workspace" type="button">${tr("进入工作台", "Open Workspace")} <span class="lp-arrow" aria-hidden="true">→</span></button>`
+                : `<button class="lp-btn lp-btn-cobalt lp-btn-lg" data-lp-go="demo" type="button">${tr("进入工作台", "Open Workspace")} <span class="lp-arrow" aria-hidden="true">→</span></button>
                    <button class="lp-btn lp-btn-glass lp-btn-lg" data-lp-go="register" type="button">${tr("注册企业空间", "Create Account")}</button>`}
             </div>
           </div>
@@ -611,23 +612,25 @@ window.LandingView = (() => {
             <div class="lp-hero-copy">
               <h1>${tr("外贸 AI 协作工作台", "AI Export Operations Workbench")}</h1>
               <div class="lp-hero-cta">
-                <button class="lp-btn lp-btn-cobalt lp-btn-lg" id="lpHeroDemoBtn" type="button">${tr("进入工作台", "Open Workspace")} →</button>
+                <button class="lp-btn lp-btn-cobalt lp-btn-lg" id="lpHeroDemoBtn" type="button">${tr("进入工作台", "Open Workspace")} <span class="lp-arrow" aria-hidden="true">→</span></button>
+                <button class="lp-btn lp-btn-glass lp-btn-lg" data-lp-page="try" type="button">${tr("看 AI 实测", "Try AI Lab")}</button>
               </div>
             </div>
 
             <div class="lp-glass-frame lp-reel-frame">
               <div class="lp-reel-shell">
-                <div class="lp-stage-tabs" role="tablist" aria-label="${tr("切换核心界面演示", "Switch Feature Preview")}">
+                <div class="lp-stage-tabs" role="tablist" aria-label="${tr("切换核心界面演示", "Switch Feature Preview")}" data-ind=".open">
+                  <span class="lp-tab-ind" aria-hidden="true"></span>
                   ${TELE_PILLARS.map(p => {
                     const isOpen = activeKey === p.key;
                     return `
-                      <button type="button" role="tab" class="lp-stage-tab ${isOpen ? "open" : ""}" data-tele-key="${p.key}" aria-selected="${isOpen}">
+                      <button type="button" role="tab" class="lp-stage-tab ${isOpen ? "open" : ""}" data-tele-key="${p.key}" aria-selected="${isOpen}" aria-controls="lpHeroStageSlot" tabindex="${isOpen ? 0 : -1}">
                         <span class="lp-tele-dot" aria-hidden="true"></span>
                         <strong>${tr(p.zh, p.en)}</strong>
                       </button>`;
                   }).join("")}
                 </div>
-                <div class="lp-reel-stage" id="lpHeroStageSlot">
+                <div class="lp-reel-stage" id="lpHeroStageSlot" role="tabpanel">
                   ${renderHeroStageInner(activeKey)}
                 </div>
               </div>
@@ -640,11 +643,13 @@ window.LandingView = (() => {
   }
 
   const FEATURE_TABS = [
-    { key: "bidding", num: "01", zh: "AI 拆单议价", en: "AI Bidding", render: renderSourcingNegotiationStage },
-    { key: "pack", num: "02", zh: "AI 净版排柜", en: "AI Clean & Load", render: renderPackDebrandStage },
-    { key: "copilot", num: "03", zh: "AI 分权回信", en: "AI Scoped Mail", render: renderCopilotCompareStage },
-    { key: "audit", num: "04", zh: "AI 提单审单", en: "AI B/L Audit", render: renderAuditComplianceStage },
+    { key: "bidding", num: "01", icon: "wallet", zh: "AI 拆单议价", en: "AI Bidding", descZh: "含税折算 · 还价区间", descEn: "Tax math & target range", render: renderSourcingNegotiationStage },
+    { key: "pack", num: "02", icon: "cube", zh: "AI 净版排柜", en: "AI Clean & Load", descZh: "去厂标 · 3D 排柜", descEn: "De-brand & 3D load", render: renderPackDebrandStage },
+    { key: "copilot", num: "03", icon: "lock", zh: "AI 分权回信", en: "AI Scoped Mail", descZh: "按角色屏蔽敏感报价", descEn: "Role-based masking", render: renderCopilotCompareStage },
+    { key: "audit", num: "04", icon: "fileShield", zh: "AI 提单审单", en: "AI B/L Audit", descZh: "逐项比对 · 异常拦截", descEn: "Line-by-line check", render: renderAuditComplianceStage },
   ];
+  const CHEV_L = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>`;
+  const CHEV_R = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>`;
 
   function renderFeaturesPage(lpState, isAuthed) {
     const activeTab = FEATURE_TABS.find(f => f.key === lpState?.featTab) || FEATURE_TABS[0];
@@ -652,33 +657,50 @@ window.LandingView = (() => {
       <div class="lp-page-enter">
         <section class="lp-subhero tight">
           <div class="lp-wrap">
-            <h1 style="margin-bottom:0">${tr("四大 AI 核心能力", "Core AI Capabilities")}</h1>
+            <h1>${tr("四大 AI 核心能力", "Core AI Capabilities")}</h1>
           </div>
         </section>
 
-        <section class="lp-section lp-band-alt" style="padding-top:32px">
+        <section class="lp-section lp-band-alt">
           <div class="lp-wrap">
             <div class="lp-showcase-stack">
               <div class="lp-wf-grid cols-4" role="tablist" aria-label="${tr("切换核心能力演示", "Switch Core Capabilities")}">
                 ${FEATURE_TABS.map(f => {
                   const isAct = f.key === activeTab.key;
                   return `
-                    <button type="button" role="tab" class="lp-wf-card compact-flow ${isAct ? "active" : ""}" data-feat-tab="${f.key}" aria-selected="${isAct}">
-                      <span class="lp-wf-num">${f.num}</span>
-                      <h3>${tr(f.zh, f.en)}</h3>
+                    <button type="button" role="tab" class="lp-wf-card compact-flow ${isAct ? "active" : ""}" data-feat-tab="${f.key}" aria-selected="${isAct}" aria-controls="lpFeatStageBody" tabindex="${isAct ? 0 : -1}">
+                      <span class="lp-wf-top">
+                        <span class="lp-wf-ico">${icon(f.icon, 17)}</span>
+                        <span class="lp-wf-num">${f.num}</span>
+                      </span>
+                      <span class="lp-wf-title">${tr(f.zh, f.en)}</span>
+                      <span class="lp-wf-desc">${tr(f.descZh, f.descEn)}</span>
                     </button>`;
                 }).join("")}
               </div>
 
               <article class="lp-mod-card" id="lpFeatStageCard">
-                <div class="lp-mod-head"><h3 id="lpFeatStageTitle">${activeTab.num} · ${tr(activeTab.zh, activeTab.en)}</h3></div>
-                <div class="lp-mod-body" id="lpFeatStageBody">${activeTab.render()}</div>
+                <div class="lp-mod-head">
+                  <div class="lp-mod-title">
+                    <span class="lp-mod-num" id="lpFeatStageNum">${activeTab.num}</span>
+                    <h3 id="lpFeatStageTitle">${tr(activeTab.zh, activeTab.en)}</h3>
+                  </div>
+                  <div class="lp-mod-nav">
+                    <span class="lp-mod-count"><b id="lpFeatStepCur">${activeTab.num}</b> / 0${FEATURE_TABS.length}</span>
+                    <button type="button" class="lp-icon-btn" data-feat-nav="-1" aria-label="${tr("上一条", "Previous")}">${CHEV_L}</button>
+                    <button type="button" class="lp-icon-btn" data-feat-nav="1" aria-label="${tr("下一条", "Next")}">${CHEV_R}</button>
+                  </div>
+                </div>
+                <div class="lp-mod-body" id="lpFeatStageBody" role="tabpanel">${activeTab.render()}</div>
               </article>
 
               <div class="lp-next-strip">
-                <strong>${tr("AI 实测", "AI Lab")}</strong>
+                <div class="lp-next-l">
+                  <span class="lp-next-orb">${icon("sparkles", 18)}</span>
+                  <strong>${tr("AI 实测", "AI Lab")}</strong>
+                </div>
                 <div class="lp-hero-cta" style="margin:0">
-                  <button type="button" class="lp-btn lp-btn-cobalt" data-lp-page="try">${tr("进入实测", "Open AI Lab")} →</button>
+                  <button type="button" class="lp-btn lp-btn-cobalt" data-lp-page="try">${tr("进入实测", "Open AI Lab")} <span class="lp-arrow" aria-hidden="true">→</span></button>
                 </div>
               </div>
             </div>
@@ -790,8 +812,24 @@ window.LandingView = (() => {
     return "40HQ";
   }
 
+  const LAB_BP = [
+    { num: "01", icon: "orders", ghost: "cells", zh: "拆单与 SKU", en: "Parsed RFQ & SKUs", dZh: "自动识别买方、贸易条款、SKU 明细与 HS 编码", dEn: "Extract buyer, incoterms, SKU rows & HS codes" },
+    { num: "02", icon: "globe", ghost: "cite", zh: "目的国清关法规", en: "Destination Compliance", dZh: "按目的国检索官方条文原文，无依据主动拒答", dEn: "Retrieve official country rules or refuse if unverified" },
+    { num: "03", icon: "send", ghost: "lines", zh: "英文补问函", en: "Follow-Up Reply", dZh: "针对缺失规格自动起草英文回信，一键复制即用", dEn: "Draft targeted English follow-up ready to copy" },
+    { num: "04", icon: "cube", ghost: "load", zh: "3D 装柜预估", en: "3D Load Estimate", dZh: "按拆出 SKU 实时测算 20GP/40GP/40HQ 装载与溢出", dEn: "Simulate 20GP/40GP/40HQ packing from extracted SKUs" },
+  ];
+
+  function renderGhost(kind) {
+    if (kind === "cells") return `<div class="lp-ghost g-cells"><i></i><i></i><i></i><i></i></div><div class="lp-ghost g-rows"><i></i><i></i></div>`;
+    if (kind === "cite") return `<div class="lp-ghost g-cite"><i></i><i></i><i></i></div><div class="lp-ghost g-cite"><i></i><i></i><i></i></div>`;
+    if (kind === "lines") return `<div class="lp-ghost g-lines"><i></i><i></i><i></i><i></i></div>`;
+    return `<div class="lp-ghost g-cells g-3"><i></i><i></i><i></i></div><div class="lp-ghost g-box"><i></i></div>`;
+  }
+
+  const LAB_PARSE_TIMEOUT_MS = 60000;
+
   function renderTryPage(lpState, isAuthed) {
-    if (!lpState.labInput) {
+    if (!lpState.labInput && !lpState.labCleared) {
       lpState.labInput = AI_SAMPLES[0].text;
       lpState.labSampleIdx = 0;
     }
@@ -804,6 +842,12 @@ window.LandingView = (() => {
     const pack = aiRes ? buildDynamicPackFromSkus(aiRes.skus, ctype) : null;
     const recCtype = aiRes ? pickRecommendedCtype(aiRes.skus) : "40GP";
     const replyText = aiRes ? (aiRes.reply_preview_en || chk.followup_draft_en || "") : "";
+    const passedN = (chk.passed_items || []).length;
+    const missingN = (chk.missing_items || []).length;
+    const totalN = Number(chk.total_checks) || (passedN + missingN) || 1;
+    const scoreN = Math.max(0, Math.min(100, Number(chk.completeness_score ?? Math.round((passedN / totalN) * 100))));
+    const inputLen = (lpState.labInput || "").length;
+    const canRun = (lpState.labInput || "").trim().length >= 6;
 
     const PIPELINE_STEPS = [
       tr("拆单与 HS 归类", "SKU & HS Parse"),
@@ -817,32 +861,45 @@ window.LandingView = (() => {
       <div class="lp-page-enter">
         <section class="lp-subhero tight">
           <div class="lp-wrap">
-            <h1 style="margin:0">${tr("AI 实测", "AI Lab")}</h1>
+            <h1>${tr("AI 实测", "AI Lab")}</h1>
           </div>
         </section>
 
-        <section class="lp-section lp-band-alt" style="padding-top:28px">
+        <section class="lp-section lp-band-alt">
           <div class="lp-wrap lp-lab-stack">
             <div class="lp-lab-dock">
               <div class="lp-card-top">
-                <strong>${tr("买方询盘原文", "Buyer Inquiry")}</strong>
+                <strong>${icon("inbox", 15)} ${tr("买方询盘原文", "Buyer Inquiry")}</strong>
                 <div class="lp-preset-bar">
                   ${AI_SAMPLES.map((sp, idx) => `<button type="button" class="lp-chip ${lpState.labSampleIdx === idx ? "active" : ""}" data-lp-lab-sample="${idx}">${esc(tr(sp.labelZh, sp.labelEn))}</button>`).join("")}
                 </div>
               </div>
               <div class="lp-input-scan-wrap ${labBusy ? "is-scanning" : ""}">
                 ${labBusy ? '<div class="lp-input-scan-beam" aria-hidden="true"></div>' : ""}
-                <textarea id="lpLabInput" class="lp-textarea" rows="5" placeholder="${tr("粘贴任意中英文询盘邮件或 WhatsApp 文本…", "Paste any buyer RFQ email or message…")}">${esc(lpState.labInput)}</textarea>
+                <textarea id="lpLabInput" class="lp-textarea" rows="6" placeholder="${tr("粘贴任意中英文询盘邮件或 WhatsApp 文本…", "Paste any buyer RFQ email or message…")}">${esc(lpState.labInput)}</textarea>
               </div>
               <div class="lp-lab-dock-foot">
                 <div class="chip-row">
-                  ${lpState.labInput && !labBusy ? `<button type="button" class="lp-try-reset-btn" id="lpLabClearBtn">${tr("清空", "Clear")}</button>` : ""}
+                  ${!labBusy ? `<button type="button" class="lp-try-reset-btn" id="lpLabClearBtn" ${inputLen ? "" : "hidden"}>${tr("清空", "Clear")}</button>` : ""}
+                  <span class="lp-lab-hint lp-lab-count" id="lpLabCount">${inputLen} ${tr("字", "chars")}</span>
                 </div>
-                <button type="button" class="lp-btn lp-btn-cobalt ${!labRes && !labBusy ? "lp-btn-ready-pulse" : ""}" id="lpLabRunBtn" ${labBusy ? "disabled" : ""}>
-                  ${icon("sparkles", 14)} ${labBusy ? tr("分析中…", "Analyzing…") : tr("开始分析", "Analyze")} →
+                <button type="button" class="lp-btn lp-btn-cobalt lp-btn-lg" id="lpLabRunBtn" ${labBusy || !canRun ? "disabled" : ""}>
+                  ${icon("sparkles", 14)} ${labBusy ? tr("分析中…", "Analyzing…") : tr("开始分析", "Analyze")} <span class="lp-arrow" aria-hidden="true">→</span>
                 </button>
               </div>
             </div>
+
+            ${!labBusy && lpState.labError ? `
+              <div class="lp-lab-dock lp-lab-alert" role="alert">
+                <div class="lp-card-top">
+                  <strong>${icon("alert", 15)} ${tr("分析未完成", "Analysis incomplete")}</strong>
+                  <span class="lp-pill warn">${lpState.labError === "timeout" ? tr("响应超时", "Timed out") : tr("服务异常", "Service error")}</span>
+                </div>
+                <p class="lp-lab-alert-text">${lpState.labError === "timeout"
+                  ? tr(`引擎在 ${Math.round(LAB_PARSE_TIMEOUT_MS / 1000)} 秒内没有返回，输入内容已保留，可稍后再点「开始分析」。`, `The engine did not respond within ${Math.round(LAB_PARSE_TIMEOUT_MS / 1000)}s. Your input is kept — press Analyze again in a moment.`)
+                  : tr("引擎暂时不可用，输入内容已保留，可稍后再点「开始分析」。", "The engine is temporarily unavailable. Your input is kept — press Analyze again in a moment.")}</p>
+              </div>
+            ` : ""}
 
             ${labBusy ? `
               <div class="lp-lab-dock" data-scan-tab="lab">
@@ -868,18 +925,23 @@ window.LandingView = (() => {
             ` : (labRes && aiRes ? `
               <div class="lp-lab-head-row">
                 <div class="chip-row">
-                  <strong style="font-size:15px;color:var(--lp-ink)">${tr("全链路分析结果", "Analysis Output")}</strong>
-                  ${lpState.labElapsed ? `<span class="lp-pill accent">${esc(lpState.labElapsed)}</span>` : ""}
+                  <strong>${tr("全链路分析结果", "Analysis Output")}</strong>
+                  ${lpState.labElapsed ? `<span class="lp-pill accent">${icon("sparkles", 11)} ${esc(lpState.labElapsed)}</span>` : ""}
+                  <span class="lp-pill">${tr("4 步完成", "4 steps done")}</span>
                   ${lpState.labStale ? `<span class="lp-pill warn">${tr("输入已改 · 点击上方重测", "Input Edited")}</span>` : ""}
                 </div>
-                <button type="button" class="lp-try-reset-btn" id="lpLabResetBtn">${tr("重置结果", "Reset")}</button>
+                <button type="button" class="lp-try-reset-btn" id="lpLabResetBtn">${icon("rotateCcw", 13)} ${tr("重置结果", "Reset")}</button>
               </div>
 
               <div class="lp-lab-bento lp-try-revealed">
                 <article class="lp-lab-card lp-res-item" style="--ri:0">
                   <div class="lp-card-top">
                     <strong>${tr("01 · 拆单与 SKU", "01 · Parsed RFQ & SKUs")}</strong>
-                    <span class="lp-pill accent">${tr("完整度", "Score")} ${chk.completeness_score ?? 67}%</span>
+                    <span class="lp-pill accent">${tr("完整度", "Score")} ${scoreN}%</span>
+                  </div>
+                  <div class="lp-score">
+                    <div class="lp-score-track"><i style="width:${scoreN}%"></i></div>
+                    <div class="lp-score-legend"><span>${tr("已确认", "Confirmed")} <b>${passedN}</b></span><span>${tr("待补", "Missing")} <b>${missingN}</b></span></div>
                   </div>
                   <div class="lp-meta-grid">
                     <div class="lp-meta-cell"><span>${tr("买方", "Buyer")}</span><strong>${esc(aiRes.customer_name || "—")}</strong></div>
@@ -929,9 +991,15 @@ window.LandingView = (() => {
                 <article class="lp-lab-card lp-res-item" style="--ri:2">
                   <div class="lp-card-top">
                     <strong>${tr("03 · 英文补问函", "03 · Follow-Up Reply")}</strong>
-                    <button type="button" class="lp-btn lp-btn-glass sm" id="lpLabCopyReplyBtn">${icon("copy", 13)} ${lpState.labCopied ? tr("已复制 ✓", "Copied ✓") : tr("复制回复", "Copy")}</button>
+                    <span class="lp-pill ${missingN ? "warn" : "accent"}">${missingN ? tr(`待补 ${missingN} 项`, `${missingN} to confirm`) : tr("要素完整", "Complete")}</span>
                   </div>
-                  <div class="lp-lab-reply-area">${esc(replyText || tr("询盘要素完整，可直接报价。", "All key specs present — ready to quote."))}</div>
+                  <div class="lp-mail-draft">
+                    <div class="lp-mail-row"><span>To</span><b>${esc(aiRes.customer_name || "—")}</b></div>
+                    <div class="lp-mail-body">${esc(replyText || tr("询盘要素完整，可直接报价。", "All key specs present — ready to quote."))}</div>
+                    <div class="lp-lab-card-foot">
+                      <button type="button" class="lp-btn lp-btn-glass sm" id="lpLabCopyReplyBtn">${icon("copy", 13)} ${lpState.labCopied ? tr("已复制 ✓", "Copied ✓") : tr("复制回复", "Copy")}</button>
+                    </div>
+                  </div>
                 </article>
 
                 <article class="lp-lab-card lp-res-item" style="--ri:3">
@@ -957,22 +1025,16 @@ window.LandingView = (() => {
               </div>
             ` : `
               <div class="lp-lab-bento">
-                <div class="lp-lab-card blueprint">
-                  <div class="lp-card-top"><strong>${tr("拆单与 SKU", "Parsed RFQ & SKUs")}</strong><span class="lp-lab-bp-num">01</span></div>
-                  <div class="lp-lab-bp-desc">${tr("自动识别买方、贸易条款、SKU 明细与 HS 编码", "Extract buyer, incoterms, SKU rows & HS codes")}</div>
-                </div>
-                <div class="lp-lab-card blueprint">
-                  <div class="lp-card-top"><strong>${tr("目的国清关法规", "Destination Compliance")}</strong><span class="lp-lab-bp-num">02</span></div>
-                  <div class="lp-lab-bp-desc">${tr("按目的国检索官方条文原文，无依据主动拒答", "Retrieve official country rules or refuse if unverified")}</div>
-                </div>
-                <div class="lp-lab-card blueprint">
-                  <div class="lp-card-top"><strong>${tr("英文补问函", "Follow-Up Reply")}</strong><span class="lp-lab-bp-num">03</span></div>
-                  <div class="lp-lab-bp-desc">${tr("针对缺失规格自动起草英文回信，一键复制即用", "Draft targeted English follow-up ready to copy")}</div>
-                </div>
-                <div class="lp-lab-card blueprint">
-                  <div class="lp-card-top"><strong>${tr("3D 装柜预估", "3D Load Estimate")}</strong><span class="lp-lab-bp-num">04</span></div>
-                  <div class="lp-lab-bp-desc">${tr("按拆出 SKU 实时测算 20GP/40GP/40HQ 装载与溢出", "Simulate 20GP/40GP/40HQ packing from extracted SKUs")}</div>
-                </div>
+                ${LAB_BP.map(b => `
+                  <div class="lp-lab-card blueprint">
+                    <div class="lp-bp-head">
+                      <span class="lp-bp-ico">${icon(b.icon, 16)}</span>
+                      <strong>${tr(b.zh, b.en)}</strong>
+                      <span class="lp-lab-bp-num">${b.num}</span>
+                    </div>
+                    <div class="lp-bp-ghost" aria-hidden="true">${renderGhost(b.ghost)}</div>
+                    <div class="lp-lab-bp-desc">${tr(b.dZh, b.dEn)}</div>
+                  </div>`).join("")}
               </div>
             `)}
           </div>
@@ -1009,13 +1071,64 @@ window.LandingView = (() => {
       });
     }
     const listeners = [];
-    const on = (el, ev, fn) => { if (!el) return; el.addEventListener(ev, fn); listeners.push(() => el.removeEventListener(ev, fn)); };
+    const on = (el, ev, fn, opts) => { if (!el) return; el.addEventListener(ev, fn, opts); listeners.push(() => el.removeEventListener(ev, fn, opts)); };
+    let stageTimer = 0;
+    let resizeRaf = 0;
 
     const cancelBusyState = () => {
       trySeq.rfq += 1;
       clearTryTimers();
+      if (labAbort) { try { labAbort.abort(); } catch {} labAbort = null; }
       lpState.labBusy = false;
       lpState.labPhase = 0;
+    };
+
+    const swapStage = (slot, html, dir) => {
+      const oldH = slot.offsetHeight;
+      slot.classList.remove("lp-stage-swap", "dir-prev", "dir-next");
+      slot.innerHTML = html;
+      if (prefersReducedMotion()) return;
+      const newH = slot.offsetHeight;
+      slot.style.height = `${oldH}px`;
+      void slot.offsetWidth;
+      slot.style.height = `${newH}px`;
+      slot.classList.add("lp-stage-swap", dir < 0 ? "dir-prev" : "dir-next");
+      clearTimeout(stageTimer);
+      stageTimer = setTimeout(() => { slot.style.height = ""; }, 360);
+    };
+
+    const placeIndicator = (list, animate) => {
+      const ind = list?.querySelector(".lp-tab-ind");
+      const act = list?.querySelector(list.dataset.ind || "");
+      if (!ind || !act) return;
+      if (!animate) ind.style.transition = "none";
+      ind.style.width = `${act.offsetWidth}px`;
+      ind.style.height = `${act.offsetHeight}px`;
+      ind.style.transform = `translate(${act.offsetLeft}px, ${act.offsetTop}px)`;
+      if (!animate) { void ind.offsetWidth; ind.style.transition = ""; }
+    };
+    const syncIndicators = animate => root.querySelectorAll("[data-ind]").forEach(list => placeIndicator(list, animate));
+
+    const activateFeatTab = (key) => {
+      const target = FEATURE_TABS.find(f => f.key === key) || FEATURE_TABS[0];
+      const bodyEl = document.getElementById("lpFeatStageBody");
+      if (lpState.featTab === target.key && bodyEl?.children.length) return;
+      const curIdx = FEATURE_TABS.findIndex(f => f.key === lpState.featTab);
+      const nextIdx = FEATURE_TABS.indexOf(target);
+      lpState.featTab = target.key;
+      root.querySelectorAll("[data-feat-tab]").forEach(btn => {
+        const isAct = btn.dataset.featTab === target.key;
+        btn.classList.toggle("active", isAct);
+        btn.setAttribute("aria-selected", String(isAct));
+        btn.tabIndex = isAct ? 0 : -1;
+      });
+      const numEl = document.getElementById("lpFeatStageNum");
+      if (numEl) numEl.textContent = target.num;
+      const stepEl = document.getElementById("lpFeatStepCur");
+      if (stepEl) stepEl.textContent = target.num;
+      const titleEl = document.getElementById("lpFeatStageTitle");
+      if (titleEl) titleEl.textContent = tr(target.zh, target.en);
+      if (bodyEl) swapStage(bodyEl, target.render(), nextIdx >= curIdx ? 1 : -1);
     };
 
     on(root, "click", e => {
@@ -1030,49 +1143,60 @@ window.LandingView = (() => {
       }
       const teleBtn = e.target.closest("[data-tele-key]");
       if (teleBtn) {
-        const k = teleBtn.dataset.teleKey || "rfq";
-        setTeleOpen(k);
+        setTeleOpen(teleBtn.dataset.teleKey || "rfq");
         return;
       }
       const featBtn = e.target.closest("[data-feat-tab]");
       if (featBtn) {
-        const target = FEATURE_TABS.find(f => f.key === featBtn.dataset.featTab) || FEATURE_TABS[0];
-        if (lpState.featTab === target.key && document.getElementById("lpFeatStageBody")?.children.length) return;
-        lpState.featTab = target.key;
-        root.querySelectorAll("[data-feat-tab]").forEach(btn => {
-          const isAct = btn.dataset.featTab === target.key;
-          btn.classList.toggle("active", isAct);
-          btn.setAttribute("aria-selected", String(isAct));
-        });
-        const titleEl = document.getElementById("lpFeatStageTitle");
-        if (titleEl) titleEl.textContent = `${target.num} · ${tr(target.zh, target.en)}`;
-        const bodyEl = document.getElementById("lpFeatStageBody");
-        if (bodyEl) {
-          bodyEl.classList.remove("lp-stage-swap");
-          void bodyEl.offsetWidth;
-          bodyEl.innerHTML = target.render();
-          bodyEl.classList.add("lp-stage-swap");
-        }
+        activateFeatTab(featBtn.dataset.featTab);
+        return;
+      }
+      const featNav = e.target.closest("[data-feat-nav]");
+      if (featNav) {
+        const step = Number(featNav.dataset.featNav) || 0;
+        const cur = Math.max(0, FEATURE_TABS.findIndex(f => f.key === lpState.featTab));
+        activateFeatTab(FEATURE_TABS[(cur + step + FEATURE_TABS.length) % FEATURE_TABS.length].key);
       }
     });
 
     const setTeleOpen = (nextKey) => {
       const target = TELE_PILLARS.some(p => p.key === nextKey) ? nextKey : "rfq";
-      if (lpState.teleKey === target && document.getElementById("lpHeroStageSlot")?.children.length) return;
+      const slot = document.getElementById("lpHeroStageSlot");
+      if (lpState.teleKey === target && slot?.children.length) return;
+      const curIdx = TELE_PILLARS.findIndex(p => p.key === lpState.teleKey);
+      const nextIdx = TELE_PILLARS.findIndex(p => p.key === target);
       lpState.teleKey = target;
       root.querySelectorAll("[data-tele-key]").forEach(btn => {
         const isOpen = btn.dataset.teleKey === target;
         btn.classList.toggle("open", isOpen);
         btn.setAttribute("aria-selected", String(isOpen));
+        btn.tabIndex = isOpen ? 0 : -1;
       });
-      const slot = document.getElementById("lpHeroStageSlot");
-      if (slot) {
-        slot.classList.remove("lp-stage-swap");
-        void slot.offsetWidth;
-        slot.innerHTML = renderHeroStageInner(target);
-        slot.classList.add("lp-stage-swap");
-      }
+      if (slot) swapStage(slot, renderHeroStageInner(target), nextIdx >= curIdx ? 1 : -1);
+      placeIndicator(root.querySelector(".lp-stage-tabs"), true);
     };
+
+    on(root, "keydown", e => {
+      const list = e.target.closest?.('[role="tablist"]');
+      if (!list) return;
+      const tabs = [...list.querySelectorAll('[role="tab"]')];
+      const idx = tabs.indexOf(e.target.closest('[role="tab"]'));
+      if (idx < 0) return;
+      let next = -1;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (idx + 1) % tabs.length;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (idx - 1 + tabs.length) % tabs.length;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = tabs.length - 1;
+      if (next < 0) return;
+      e.preventDefault();
+      tabs[next].focus();
+      tabs[next].click();
+    });
+
+    on(window, "resize", () => {
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; syncIndicators(false); });
+    });
 
     const updateLabPhaseDom = phase => {
       const wrap = root?.querySelector('[data-scan-tab="lab"]');
@@ -1088,6 +1212,18 @@ window.LandingView = (() => {
       });
     };
 
+    // 点「开始分析」后把视线带到进度/结果区：进度卡片在首屏下方，不滚就看不到引擎在跑
+    const scrollLabIntoView = (el) => {
+      if (!el || lpState.page !== "try") return;
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight || 0;
+      if (rect.top >= 0 && rect.top <= vh * 0.5) return; // 目标已在视野上半部，不打扰
+      el.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    };
+    const scrollLabResultIntoView = () => {
+      scrollLabIntoView(root.querySelector(".lp-lab-alert") || root.querySelector(".lp-lab-head-row") || root.querySelector('[data-scan-tab="lab"]'));
+    };
+
     const triggerLabRun = async () => {
       const txt = (document.getElementById("lpLabInput")?.value || lpState.labInput || "").trim();
       if (txt.length < 6 || lpState.labBusy) return;
@@ -1099,7 +1235,9 @@ window.LandingView = (() => {
       lpState.labPhase = 0;
       lpState.labStale = false;
       lpState.labCopied = false;
+      lpState.labError = "";
       rerender();
+      scrollLabIntoView(root.querySelector('[data-scan-tab="lab"]'));
 
       const minMs = reduced ? 240 : 1080;
       const marks = reduced ? [60, 120, 180] : [260, 540, 820];
@@ -1111,11 +1249,17 @@ window.LandingView = (() => {
         }, ms);
       });
 
+      let runTimedOut = false;
+      const runCtl = new AbortController();
+      labAbort = runCtl;
+      const runTimer = setTimeout(() => { runTimedOut = true; runCtl.abort(); }, LAB_PARSE_TIMEOUT_MS);
+
       const parseFetcher = async () => {
         const r = await fetch("/api/public/ai-demo/parse-inquiry", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ raw_text: txt }),
+          signal: runCtl.signal,
         });
         const d = await r.json().catch(() => ({}));
         return r.ok ? d : null;
@@ -1136,6 +1280,7 @@ window.LandingView = (() => {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ question: compQuery, country_hint: countryHint }),
+            signal: runCtl.signal,
           });
           if (cr.ok) comp = await cr.json();
         } catch {}
@@ -1148,25 +1293,44 @@ window.LandingView = (() => {
         [result] = await Promise.all([pipelineTask(), minWait]);
       } catch {
         result = null;
+      } finally {
+        clearTimeout(runTimer);
+        if (labAbort === runCtl) labAbort = null;
       }
       if (mySeq !== trySeq.rfq) return;
       lpState.labBusy = false;
       lpState.labPhase = 0;
-      if (result && result.ai) {
+      if (result && result.ai && !result.ai.error) {
         lpState.labElapsed = `${Math.max(0.3, (performance.now() - t0) / 1000).toFixed(1)}s`;
         lpState.labResult = result;
         lpState.labCtype = pickRecommendedCtype(result.ai.skus);
+        lpState.labError = "";
+      } else {
+        lpState.labError = runTimedOut ? "timeout" : "failed";
+        if (lpState.labResult) lpState.labStale = true;
       }
       if (lpState.page === "try" && !document.getElementById("externalRoot")?.hidden) {
         rerender();
+        scrollLabResultIntoView();
       }
     };
 
+    const updateLabCount = () => {
+      const v = document.getElementById("lpLabInput")?.value || "";
+      const c = document.getElementById("lpLabCount");
+      if (c) c.textContent = `${v.length} ${tr("字", "chars")}`;
+      const run = document.getElementById("lpLabRunBtn");
+      if (run && !lpState.labBusy) run.disabled = v.trim().length < 6;
+      const clr = document.getElementById("lpLabClearBtn");
+      if (clr) clr.hidden = v.length === 0;
+    };
     const labInp = document.getElementById("lpLabInput");
     on(labInp, "input", e => {
       lpState.labInput = e.target.value;
       lpState.labSampleIdx = -1;
+      lpState.labCleared = false;
       if (lpState.labResult) lpState.labStale = true;
+      updateLabCount();
     });
     on(labInp, "keydown", e => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -1180,6 +1344,8 @@ window.LandingView = (() => {
       cancelBusyState();
       lpState.labSampleIdx = idx;
       lpState.labInput = sp.text;
+      lpState.labCleared = false;
+      lpState.labError = "";
       lpState.labResult = null;
       lpState.labStale = false;
       lpState.labCopied = false;
@@ -1190,6 +1356,8 @@ window.LandingView = (() => {
       cancelBusyState();
       lpState.labSampleIdx = -1;
       lpState.labInput = "";
+      lpState.labCleared = true;
+      lpState.labError = "";
       lpState.labResult = null;
       lpState.labStale = false;
       lpState.labCopied = false;
@@ -1199,6 +1367,7 @@ window.LandingView = (() => {
     on(document.getElementById("lpLabResetBtn"), "click", () => {
       cancelBusyState();
       lpState.labResult = null;
+      lpState.labError = "";
       lpState.labStale = false;
       lpState.labCopied = false;
       rerender();
@@ -1225,6 +1394,9 @@ window.LandingView = (() => {
       : null;
     if (canvas && pack) {
       let dragging = false, lx = 0, ly = 0, drawPending = false;
+      let autoSpin = !prefersReducedMotion();
+      let inView = true;
+      let spinRaf = 0;
       const draw = () => {
         drawPending = false;
         if (canvas.isConnected) window.Pack3DRenderer.drawContainer(canvas, pack, cam);
@@ -1234,7 +1406,15 @@ window.LandingView = (() => {
         drawPending = true;
         rafId = requestAnimationFrame(draw);
       };
-      const onDown = e => { dragging = true; lx = e.clientX; ly = e.clientY; };
+      const spin = () => {
+        spinRaf = 0;
+        if (!autoSpin || !canvas.isConnected || document.hidden || !inView) return;
+        cam.yaw += 0.0045;
+        draw();
+        spinRaf = requestAnimationFrame(spin);
+      };
+      const startSpin = () => { if (autoSpin && !spinRaf) spinRaf = requestAnimationFrame(spin); };
+      const onDown = e => { dragging = true; autoSpin = false; lx = e.clientX; ly = e.clientY; };
       const onUp = () => { dragging = false; };
       const onMove = e => {
         if (!dragging || !canvas.isConnected) return;
@@ -1243,22 +1423,36 @@ window.LandingView = (() => {
         lx = e.clientX; ly = e.clientY;
         scheduleDraw();
       };
+      const onVis = () => { if (!document.hidden) startSpin(); };
       canvas.addEventListener("mousedown", onDown);
       window.addEventListener("mouseup", onUp);
       window.addEventListener("mousemove", onMove, { passive: true });
+      document.addEventListener("visibilitychange", onVis);
       const ro = window.ResizeObserver ? new ResizeObserver(() => scheduleDraw()) : null;
       if (ro) ro.observe(canvas);
+      const io = window.IntersectionObserver ? new IntersectionObserver(entries => {
+        inView = entries.some(en => en.isIntersecting);
+        if (inView) startSpin();
+      }, { threshold: 0.05 }) : null;
+      if (io) io.observe(canvas);
       canvasCleanup = () => {
         if (ro) ro.disconnect();
+        if (io) io.disconnect();
+        if (spinRaf) cancelAnimationFrame(spinRaf);
         canvas.removeEventListener("mousedown", onDown);
         window.removeEventListener("mouseup", onUp);
         window.removeEventListener("mousemove", onMove);
+        document.removeEventListener("visibilitychange", onVis);
       };
       draw();
+      startSpin();
     }
 
+    syncIndicators(false);
     activeCleanup = () => {
       if (canvasCleanup) { canvasCleanup(); canvasCleanup = null; }
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      clearTimeout(stageTimer);
       listeners.forEach(fn => fn());
     };
   }

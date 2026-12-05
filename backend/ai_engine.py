@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time
@@ -25,6 +26,8 @@ from backend.store import DEFAULT_DB_PATH, list_orders
 from backend.trade_tools import parse_inquiry_text, verify_trade_documents
 
 ROOT = Path(__file__).resolve().parent.parent
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_AI_SETTINGS: dict[str, Any] = {
     "provider_preset": "deepseek",
@@ -114,7 +117,11 @@ def merge_ai_settings_update(existing: dict[str, Any], incoming: dict[str, Any])
 
 
 def resolve_runtime_ai_config(tenant_id: str, db_path: Path = DEFAULT_DB_PATH, override: dict[str, Any] | None = None) -> dict[str, Any]:
-    stored = get_kv("ai_settings", db_path, tenant_id)
+    try:
+        stored = get_kv("ai_settings", db_path, tenant_id)
+    except Exception as exc:  # 数据库不可达：退回默认配置 + 环境变量密钥，绝不让调用方 500
+        logger.warning("读取租户 %s 的 AI 配置失败，改用默认配置：%s: %s", tenant_id, type(exc).__name__, str(exc)[:200])
+        stored = {}
     if not isinstance(stored, dict):
         stored = {}
     cfg = {**DEFAULT_AI_SETTINGS, **stored}

@@ -51,6 +51,9 @@ def get_engine(db_hint: Path | str | None = None) -> Engine:
         kwargs = {"pool_pre_ping": True, "future": True}
         if url.startswith("sqlite"):
             kwargs["connect_args"] = {"check_same_thread": False, "timeout": 15}
+        elif url.startswith("postgresql"):
+            # 数据库不可达时快速失败：默认会一直等到操作系统 TCP 超时（本机实测约 130 秒）
+            kwargs["connect_args"] = {"connect_timeout": 5}
         eng = create_engine(url, **kwargs)
         if url.startswith("sqlite"):
             @event.listens_for(eng, "connect")
