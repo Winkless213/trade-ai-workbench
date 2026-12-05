@@ -618,11 +618,9 @@ window.LandingView = (() => {
     { key: "copilot", num: "03", icon: "lock", zh: "AI 分权回信", en: "AI Scoped Mail", descZh: "按角色屏蔽敏感报价", descEn: "Role-based masking", render: renderCopilotCompareStage },
     { key: "audit", num: "04", icon: "fileShield", zh: "AI 提单审单", en: "AI B/L Audit", descZh: "逐项比对 · 异常拦截", descEn: "Line-by-line check", render: renderAuditComplianceStage },
   ];
-  const CHEV_L = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>`;
-  const CHEV_R = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>`;
 
   function renderFeaturesPage(lpState, isAuthed) {
-    const activeTab = FEATURE_TABS.find(f => f.key === lpState?.featTab) || FEATURE_TABS[0];
+    const activeKey = FEATURE_TABS.some(f => f.key === lpState?.featTab) ? lpState.featTab : FEATURE_TABS[0].key;
     return `
       <div class="lp-page-enter">
         <section class="lp-subhero tight">
@@ -633,36 +631,34 @@ window.LandingView = (() => {
 
         <section class="lp-section lp-band-alt">
           <div class="lp-wrap">
-            <div class="lp-showcase-stack">
-              <div class="lp-wf-grid cols-4" role="tablist" aria-label="${tr("切换核心能力演示", "Switch Core Capabilities")}">
+            <div class="lp-feat-layout">
+              <aside class="lp-feat-rail" aria-label="${tr("能力目录", "Capabilities Index")}">
                 ${FEATURE_TABS.map(f => {
-                  const isAct = f.key === activeTab.key;
+                  const isAct = f.key === activeKey;
                   return `
-                    <button type="button" role="tab" class="lp-wf-card compact-flow ${isAct ? "active" : ""}" data-feat-tab="${f.key}" aria-selected="${isAct}" aria-controls="lpFeatStageBody" tabindex="${isAct ? 0 : -1}">
-                      <span class="lp-wf-top">
-                        <span class="lp-wf-ico">${icon(f.icon, 17)}</span>
-                        <span class="lp-wf-num">${f.num}</span>
+                    <button type="button" class="lp-rail-item ${isAct ? "active" : ""}" data-feat-jump="${f.key}" ${isAct ? 'aria-current="location"' : ""}>
+                      <span class="lp-rail-num">${f.num}</span>
+                      <span class="lp-rail-copy">
+                        <strong>${tr(f.zh, f.en)}</strong>
+                        <span>${tr(f.descZh, f.descEn)}</span>
                       </span>
-                      <span class="lp-wf-title">${tr(f.zh, f.en)}</span>
-                      <span class="lp-wf-desc">${tr(f.descZh, f.descEn)}</span>
                     </button>`;
                 }).join("")}
-              </div>
+              </aside>
 
-              <article class="lp-mod-card" id="lpFeatStageCard">
-                <div class="lp-mod-head">
-                  <div class="lp-mod-title">
-                    <span class="lp-mod-num" id="lpFeatStageNum">${activeTab.num}</span>
-                    <h3 id="lpFeatStageTitle">${tr(activeTab.zh, activeTab.en)}</h3>
-                  </div>
-                  <div class="lp-mod-nav">
-                    <span class="lp-mod-count"><b id="lpFeatStepCur">${activeTab.num}</b> / 0${FEATURE_TABS.length}</span>
-                    <button type="button" class="lp-icon-btn" data-feat-nav="-1" aria-label="${tr("上一条", "Previous")}">${CHEV_L}</button>
-                    <button type="button" class="lp-icon-btn" data-feat-nav="1" aria-label="${tr("下一条", "Next")}">${CHEV_R}</button>
-                  </div>
-                </div>
-                <div class="lp-mod-body" id="lpFeatStageBody" role="tabpanel">${activeTab.render()}</div>
-              </article>
+              <div class="lp-feat-chapters">
+                ${FEATURE_TABS.map(f => `
+                  <article class="lp-mod-card lp-feat-chapter" id="lpFeatSec-${f.key}" data-feat-sec="${f.key}">
+                    <div class="lp-mod-head">
+                      <div class="lp-mod-title">
+                        <span class="lp-mod-num">${f.num}</span>
+                        <h3>${tr(f.zh, f.en)}</h3>
+                      </div>
+                      <span class="lp-mod-tag">${tr(f.descZh, f.descEn)}</span>
+                    </div>
+                    <div class="lp-mod-body">${f.render()}</div>
+                  </article>`).join("")}
+              </div>
             </div>
           </div>
         </section>
@@ -1035,6 +1031,8 @@ window.LandingView = (() => {
     let stageTimer = 0;
     let focusTimer = 0;
     let resizeRaf = 0;
+    let spyRaf = 0;
+    let railLockUntil = 0;
 
     const cancelBusyState = () => {
       trySeq.rfq += 1;
@@ -1070,53 +1068,54 @@ window.LandingView = (() => {
     };
     const syncIndicators = animate => root.querySelectorAll("[data-ind]").forEach(list => placeIndicator(list, animate));
 
-    const scrollFeatStageIntoView = () => {
-      const card = document.getElementById("lpFeatStageCard");
-      if (!card || lpState.page !== "features") return;
-      const bodyEl = document.getElementById("lpFeatStageBody");
-      const headH = card.querySelector(".lp-mod-head")?.offsetHeight || 0;
-      const bodyTargetH = parseFloat(bodyEl?.style.height) || bodyEl?.offsetHeight || 0;
-      const rect = card.getBoundingClientRect();
-      const projectedBottom = rect.top + Math.max(rect.height, headH + bodyTargetH + 2);
-      const vh = window.innerHeight || 0;
-      const navH = (root.querySelector(".lp-nav")?.offsetHeight || 64) + 16;
-      if (rect.top < navH || projectedBottom > vh - 16) {
-        card.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
-      }
+    const setRailActive = (key) => {
+      if (!key) return;
+      lpState.featTab = key;
+      root.querySelectorAll("[data-feat-jump]").forEach(btn => {
+        const isAct = btn.dataset.featJump === key;
+        btn.classList.toggle("active", isAct);
+        if (isAct) btn.setAttribute("aria-current", "location");
+        else btn.removeAttribute("aria-current");
+      });
+    };
+
+    const jumpToFeatSection = (key) => {
+      const target = FEATURE_TABS.find(f => f.key === key) || FEATURE_TABS[0];
+      const sec = document.getElementById(`lpFeatSec-${target.key}`);
+      if (!sec) return;
+      setRailActive(target.key);
+      railLockUntil = performance.now() + 720;
+      sec.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
       if (!prefersReducedMotion()) {
-        card.classList.remove("is-focused");
-        void card.offsetWidth;
-        card.classList.add("is-focused");
+        root.querySelectorAll(".lp-feat-chapter.is-focused").forEach(el => el.classList.remove("is-focused"));
+        void sec.offsetWidth;
+        sec.classList.add("is-focused");
         clearTimeout(focusTimer);
-        focusTimer = setTimeout(() => card.classList.remove("is-focused"), 560);
+        focusTimer = setTimeout(() => sec.classList.remove("is-focused"), 640);
       }
     };
 
-    const activateFeatTab = (key, { scroll = false } = {}) => {
-      const target = FEATURE_TABS.find(f => f.key === key) || FEATURE_TABS[0];
-      const bodyEl = document.getElementById("lpFeatStageBody");
-      if (lpState.featTab === target.key && bodyEl?.children.length) {
-        if (scroll) scrollFeatStageIntoView();
-        return;
-      }
-      const curIdx = FEATURE_TABS.findIndex(f => f.key === lpState.featTab);
-      const nextIdx = FEATURE_TABS.indexOf(target);
-      lpState.featTab = target.key;
-      root.querySelectorAll("[data-feat-tab]").forEach(btn => {
-        const isAct = btn.dataset.featTab === target.key;
-        btn.classList.toggle("active", isAct);
-        btn.setAttribute("aria-selected", String(isAct));
-        btn.tabIndex = isAct ? 0 : -1;
-      });
-      const numEl = document.getElementById("lpFeatStageNum");
-      if (numEl) numEl.textContent = target.num;
-      const stepEl = document.getElementById("lpFeatStepCur");
-      if (stepEl) stepEl.textContent = target.num;
-      const titleEl = document.getElementById("lpFeatStageTitle");
-      if (titleEl) titleEl.textContent = tr(target.zh, target.en);
-      if (bodyEl) swapStage(bodyEl, target.render(), nextIdx >= curIdx ? 1 : -1);
-      if (scroll) scrollFeatStageIntoView();
-    };
+    const featSections = [...root.querySelectorAll("[data-feat-sec]")];
+    if (featSections.length) {
+      const syncFeatSpy = () => {
+        spyRaf = 0;
+        if (performance.now() < railLockUntil) return;
+        const navH = (root.querySelector(".lp-nav")?.offsetHeight || 64) + 110;
+        const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 24;
+        let currentKey = featSections[0].dataset.featSec;
+        if (atBottom) {
+          currentKey = featSections[featSections.length - 1].dataset.featSec;
+        } else {
+          for (const sec of featSections) {
+            if (sec.getBoundingClientRect().top <= navH) currentKey = sec.dataset.featSec;
+          }
+        }
+        if (currentKey && currentKey !== lpState.featTab) setRailActive(currentKey);
+      };
+      on(window, "scroll", () => {
+        if (!spyRaf) spyRaf = requestAnimationFrame(syncFeatSpy);
+      }, { passive: true });
+    }
 
     on(root, "click", e => {
       const pageEl = e.target.closest("[data-lp-page]");
@@ -1133,16 +1132,9 @@ window.LandingView = (() => {
         setTeleOpen(teleBtn.dataset.teleKey || "rfq");
         return;
       }
-      const featBtn = e.target.closest("[data-feat-tab]");
-      if (featBtn) {
-        activateFeatTab(featBtn.dataset.featTab, { scroll: true });
-        return;
-      }
-      const featNav = e.target.closest("[data-feat-nav]");
-      if (featNav) {
-        const step = Number(featNav.dataset.featNav) || 0;
-        const cur = Math.max(0, FEATURE_TABS.findIndex(f => f.key === lpState.featTab));
-        activateFeatTab(FEATURE_TABS[(cur + step + FEATURE_TABS.length) % FEATURE_TABS.length].key);
+      const featJump = e.target.closest("[data-feat-jump]");
+      if (featJump) {
+        jumpToFeatSection(featJump.dataset.featJump);
       }
     });
 
@@ -1439,6 +1431,7 @@ window.LandingView = (() => {
     activeCleanup = () => {
       if (canvasCleanup) { canvasCleanup(); canvasCleanup = null; }
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      if (spyRaf) cancelAnimationFrame(spyRaf);
       clearTimeout(stageTimer);
       clearTimeout(focusTimer);
       listeners.forEach(fn => fn());

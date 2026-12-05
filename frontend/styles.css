@@ -795,18 +795,106 @@ html.theme-instant-swap .demo-tour-step {
 }
 :lang(en) .lp-mod-head h3 { letter-spacing: -0.02em; font-weight: 650; }
 .lp-mod-head p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--lp-ink2); max-width: 640px; }
-.lp-mod-nav { display: inline-flex; align-items: center; gap: 8px; }
-.lp-mod-count { margin-right: 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.1em; color: var(--lp-muted); font-variant-numeric: tabular-nums; }
-.lp-mod-count b { color: var(--lp-cobalt-ink); font-weight: 700; }
-.lp-icon-btn {
-  width: 30px; height: 30px; border-radius: 8px; display: inline-grid; place-items: center;
-  border: 1px solid var(--lp-line); background: var(--lp-soft); color: var(--lp-ink2); cursor: pointer;
-  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
-}
-.lp-icon-btn:hover { border-color: var(--lp-line-strong); color: var(--lp-ink); background: var(--lp-cobalt-soft); }
-.lp-icon-btn:active { transform: scale(0.94); }
-.lp-icon-btn:focus-visible { outline: 2px solid var(--lp-cobalt); outline-offset: 1px; }
+.lp-mod-tag { font-size: 12.5px; color: var(--lp-muted); white-space: nowrap; }
 .lp-mod-body { padding: 20px 24px 22px; }
+
+/* Capabilities Sticky-Rail + Vertical 4-Chapter Layout (#/features) */
+.lp-feat-layout {
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr);
+  gap: 34px;
+  align-items: start;
+}
+.lp-feat-rail {
+  position: sticky;
+  top: 86px;
+  display: grid;
+  gap: 4px;
+  border-left: 1px solid var(--lp-line);
+  padding-left: 12px;
+}
+.lp-rail-item {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 13px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.lp-rail-item::before {
+  content: "";
+  position: absolute;
+  left: -13px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background-color 0.2s ease;
+}
+.lp-rail-item:hover {
+  background: color-mix(in srgb, var(--lp-card) 70%, transparent);
+}
+.lp-rail-item.active {
+  background: var(--lp-cobalt-soft);
+  border-color: var(--lp-cobalt-line);
+}
+.lp-rail-item.active::before {
+  background: var(--lp-cobalt);
+}
+.lp-rail-item:focus-visible {
+  outline: 2px solid var(--lp-cobalt);
+  outline-offset: 2px;
+}
+.lp-rail-num {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  color: var(--lp-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  transition: color 0.18s ease;
+}
+.lp-rail-item.active .lp-rail-num {
+  color: var(--lp-cobalt-ink);
+}
+.lp-rail-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.lp-rail-copy strong {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--lp-ink2);
+  line-height: 1.3;
+  transition: color 0.18s ease;
+}
+.lp-rail-item:hover .lp-rail-copy strong,
+.lp-rail-item.active .lp-rail-copy strong {
+  color: var(--lp-ink);
+}
+.lp-rail-copy span {
+  font-size: 12px;
+  color: var(--lp-muted);
+  line-height: 1.45;
+}
+.lp-feat-chapters {
+  display: grid;
+  gap: 26px;
+  min-width: 0;
+}
+.lp-feat-chapter {
+  scroll-margin-top: 86px;
+}
 .lp-reel-skus { display: grid; gap: 6px; }
 .lp-reel-sku {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 9px;
@@ -1972,7 +2060,22 @@ html.theme-instant-swap .demo-tour-step {
   .lp-reel-stage { min-height: 0; padding: 14px 16px; }
   .lp-mod-head { padding: 16px 18px; }
   .lp-mod-body { padding: 16px; }
-  .lp-mod-card, .lp-lab-dock[data-scan-tab="lab"], .lp-lab-head-row, .lp-lab-alert { scroll-margin-top: 114px; }
+  .lp-feat-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .lp-feat-rail {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    border-left: none;
+    padding-left: 0;
+  }
+  .lp-rail-item {
+    padding: 10px 12px;
+    border-color: var(--lp-line);
+    background: var(--lp-card);
+  }
+  .lp-rail-item::before { display: none; }
+  .lp-feat-chapters { gap: 18px; }
+  .lp-mod-card, .lp-feat-chapter, .lp-lab-dock[data-scan-tab="lab"], .lp-lab-head-row, .lp-lab-alert { scroll-margin-top: 114px; }
   .lp-subhero, .lp-subhero.tight { padding: 44px 0 26px; }
   .lp-hero-ocean.lp-hero-canvas { min-height: calc(100vh - 98px); }
   .lp-hero-canvas .lp-hero-inner { align-content: start; padding: 0 0 28px; }
@@ -2025,7 +2128,8 @@ html.theme-instant-swap .demo-tour-step {
   .lp-photo-copy, .lp-rfq-in, .lp-rfq-out, .lp-wf-card { padding: 18px; }
   .lp-wf-card.compact-flow { padding: 14px 16px; }
   .lp-mod-head { padding: 14px 16px; }
-  .lp-mod-count { display: none; }
+  .lp-mod-tag { display: none; }
+  .lp-rail-copy span { display: none; }
   .lp-lab-dock, .lp-lab-card { padding: 16px; }
   .lp-textarea { min-height: 132px; }
   .lp-card-banner { height: 180px; }
