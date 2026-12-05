@@ -578,13 +578,23 @@ html.theme-instant-swap .demo-tour-step {
   position: relative; padding: 44px 0 56px; overflow: hidden;
   background: var(--lp-bg); color: var(--lp-ink);
 }
+.lp-hero-ocean.lp-hero-canvas {
+  min-height: calc(100vh - 62px);
+  display: flex; flex-direction: column;
+  padding: 40px 0 26px;
+}
+.lp-hero-canvas .lp-hero-inner {
+  width: 100%; flex: 1; align-content: center;
+  padding: 6px 0 34px;
+}
+.lp-hero-foot { width: 100%; margin-top: auto; }
 .lp-hero-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .lp-hero-bg .lp-bg-img {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; object-position: center 38%; display: block;
+  object-fit: cover; object-position: center 44%; display: block;
   will-change: opacity; transform: translateZ(0);
 }
-.lp-hero-bg .lp-bg-night { opacity: 0.62; filter: brightness(1.0) saturate(1.12) contrast(1.05); }
+.lp-hero-bg .lp-bg-night { opacity: 0.68; filter: brightness(1.02) saturate(1.12) contrast(1.05); }
 .lp-hero-bg .lp-bg-day { opacity: 0.001; }
 .lp-shell[data-lp-theme="light"] .lp-hero-bg .lp-bg-night { opacity: 0.001; }
 .lp-shell[data-lp-theme="light"] .lp-hero-bg .lp-bg-day { opacity: 0.82; }
@@ -1936,73 +1946,6 @@ html.theme-instant-swap .demo-tour-step {
 .lp-footer-bar .lp-footer-dark { border-top: none; padding-top: 0; }
 .lp-btn-nav-ghost.active-link { color: var(--lp-cobalt-ink); }
 
-/* Band 5: Blue-Hour Port Horizon Finale */
-.lp-sunset-finale {
-  position: relative;
-  padding: 104px 0 28px;
-  background: var(--lp-bg);
-  color: var(--lp-ink);
-  overflow: hidden;
-  border-top: 1px solid var(--lp-line);
-}
-.lp-sunset-bg {
-  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
-}
-.lp-sunset-bg .lp-bg-img {
-  position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; object-position: center 56%; display: block;
-  will-change: opacity; transform: translateZ(0);
-}
-.lp-sunset-bg .lp-bg-night { opacity: 0.8; filter: brightness(1.12) saturate(1.1); }
-.lp-sunset-bg .lp-bg-day { opacity: 0.001; }
-.lp-shell[data-lp-theme="light"] .lp-sunset-bg .lp-bg-night { opacity: 0.001; }
-.lp-shell[data-lp-theme="light"] .lp-sunset-bg .lp-bg-day { opacity: 0.9; }
-
-.lp-sunset-scrim {
-  position: absolute; inset: 0;
-  will-change: opacity; transform: translateZ(0);
-}
-.lp-sunset-scrim.lp-scrim-dark {
-  opacity: 1;
-  background:
-    radial-gradient(1100px 420px at 50% 104%, rgba(56, 132, 255, 0.26), transparent 70%),
-    linear-gradient(180deg, rgba(6, 13, 26, 0.72) 0%, rgba(6, 13, 26, 0.26) 42%, rgba(6, 13, 26, 0.88) 86%, var(--lp-bg) 100%);
-}
-.lp-sunset-scrim.lp-scrim-light {
-  opacity: 0;
-  background: linear-gradient(180deg, rgba(238, 244, 251, 0.64) 0%, rgba(238, 244, 251, 0.32) 44%, rgba(238, 244, 251, 0.88) 88%, var(--lp-bg) 100%);
-}
-.lp-shell[data-lp-theme="light"] .lp-sunset-scrim.lp-scrim-dark { opacity: 0; }
-.lp-shell[data-lp-theme="light"] .lp-sunset-scrim.lp-scrim-light { opacity: 1; }
-.lp-sunset-inner { position: relative; z-index: 2; }
-
-.lp-sunset-cta {
-  position: relative; overflow: hidden;
-  padding: 40px 44px; border-radius: 20px;
-  border: 1px solid transparent;
-  background: var(--lp-frame-bg) padding-box, var(--lp-frame) border-box;
-  box-shadow: 0 44px 100px -40px var(--lp-glow), var(--lp-card-shadow);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap;
-  margin-bottom: 56px;
-}
-.lp-sunset-cta::before {
-  content: ""; position: absolute; right: -140px; top: -190px; width: 520px; height: 520px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(59, 130, 246, 0.26), transparent);
-  pointer-events: none;
-}
-.lp-sunset-copy { position: relative; z-index: 1; display: grid; gap: 8px; }
-.lp-sunset-cta h2 {
-  margin: 0; font-size: clamp(24px, 2.9vw, 33px);
-  font-weight: 600; letter-spacing: 0.03em; color: var(--lp-ink);
-}
-:lang(en) .lp-sunset-cta h2 { letter-spacing: -0.02em; font-weight: 650; }
-.lp-sunset-cta p {
-  margin: 0; max-width: 520px; font-size: 14.5px; line-height: 1.65; color: var(--lp-ink2);
-}
-.lp-sunset-cta .lp-hero-cta { position: relative; z-index: 1; }
-
 .lp-footer-dark {
   padding-top: 22px; border-top: 1px solid var(--lp-line);
   display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -2031,7 +1974,8 @@ html.theme-instant-swap .demo-tour-step {
   .lp-mod-body { padding: 16px; }
   .lp-mod-card, .lp-lab-dock[data-scan-tab="lab"], .lp-lab-head-row, .lp-lab-alert { scroll-margin-top: 114px; }
   .lp-subhero, .lp-subhero.tight { padding: 44px 0 26px; }
-  .lp-sunset-cta { padding: 32px 30px; }
+  .lp-hero-ocean.lp-hero-canvas { min-height: calc(100vh - 98px); }
+  .lp-hero-canvas .lp-hero-inner { align-content: start; padding: 0 0 28px; }
   .lp-telemetry-bar, .lp-wf-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -2051,13 +1995,14 @@ html.theme-instant-swap .demo-tour-step {
   .lp-scan-beam, .lp-pdf-scan, .lp-caret, .lp-flow-dot, .lp-input-scan-beam, .lp-scan-bar-fill, .lp-scan-skel::after, .lp-btn-cobalt::after { display: none; }
   .lp-try-revealed .lp-res-item, .lp-pdf-side.clean.just-cleaned img { animation: none !important; }
   .lp-reel-track.active .lp-reel-fill { animation: none; transform: scaleX(1); }
-  .lp-bg-img, .lp-hero-scrim, .lp-sunset-scrim, .lp-tab-ind, .lp-reel-stage, .lp-mod-body, .lp-arrow { transition: none !important; transform: none !important; }
+  .lp-bg-img, .lp-hero-scrim, .lp-tab-ind, .lp-reel-stage, .lp-mod-body, .lp-arrow { transition: none !important; transform: none !important; }
 }
 
 @media (max-width: 640px) {
   .lp-wrap { padding: 0 16px; }
   .lp-nav-inner { height: 54px; }
   .lp-hero-ocean { padding: 34px 0 40px; }
+  .lp-hero-ocean.lp-hero-canvas { padding: 30px 0 22px; }
   .lp-hero-copy { gap: 13px; }
   .lp-subhero, .lp-subhero.tight { padding: 34px 0 24px; }
   .lp-band-alt { padding-top: 26px; padding-bottom: 48px; }
@@ -2091,8 +2036,6 @@ html.theme-instant-swap .demo-tour-step {
   .lp-tele-drawer { padding: 16px; }
   .lp-meta-grid, .lp-telemetry-bar, .lp-wf-grid.cols-4 { grid-template-columns: minmax(0, 1fr); }
   .lp-pdf-compare.showcase img { width: 84px; height: 114px; }
-  .lp-sunset-finale { padding: 64px 0 24px; }
-  .lp-sunset-cta { padding: 26px 22px; margin-bottom: 36px; }
   .auth-topbar { padding: 0 14px; height: 52px; }
   .auth-card { padding: 22px 18px; }
 }

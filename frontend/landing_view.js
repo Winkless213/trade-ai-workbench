@@ -322,36 +322,6 @@ window.LandingView = (() => {
       </footer>`;
   }
 
-  function renderHorizonFinale(page) {
-    return `
-      <section class="lp-sunset-finale">
-        <div class="lp-sunset-bg" aria-hidden="true">
-          <img class="lp-bg-img lp-bg-night" src="assets/brand/finale_sunset.webp?v=8.1" alt="" decoding="async" />
-          <img class="lp-bg-img lp-bg-day" src="assets/brand/finale_sunset_day.webp?v=8.9" alt="" decoding="async" />
-          <div class="lp-sunset-scrim lp-scrim-dark"></div>
-          <div class="lp-sunset-scrim lp-scrim-light"></div>
-        </div>
-
-        <div class="lp-wrap lp-sunset-inner">
-          <div class="lp-sunset-cta">
-            <div class="lp-sunset-copy">
-              <h2>${tr("用一封真实询盘实测一下", "Test It with a Real Buyer RFQ")}</h2>
-            </div>
-            <div class="lp-hero-cta" style="margin:0">
-              <button class="lp-btn lp-btn-cobalt lp-btn-lg" data-lp-page="try" type="button">${tr("去 AI 实测", "Open AI Lab")} <span class="lp-arrow" aria-hidden="true">→</span></button>
-            </div>
-          </div>
-
-          <div class="lp-footer-dark">
-            <span>${tr("澜途 · TradeFlow", "TradeFlow")} · © 2026</span>
-            <div class="lp-footer-links">
-              ${NAV_PAGES.map(p => `<button class="lp-btn lp-btn-nav-ghost sm ${page === p.key ? "active-link" : ""}" data-lp-page="${p.key}" type="button">${tr(p.zh, p.en)}</button>`).join("")}
-            </div>
-          </div>
-        </div>
-      </section>`;
-  }
-
   function renderHeroRfqInner() {
     return `
       <div class="lp-reel-extract">
@@ -593,11 +563,11 @@ window.LandingView = (() => {
     return renderHeroRfqInner();
   }
 
-  function renderOverviewPage(lpState, isAuthed) {
+  function renderOverviewPage(lpState) {
     const activeKey = TELE_PILLARS.some(p => p.key === lpState?.teleKey) ? lpState.teleKey : "rfq";
     return `
       <div class="lp-page-enter">
-        <section class="lp-hero-ocean">
+        <section class="lp-hero-ocean lp-hero-canvas">
           <div class="lp-hero-bg" aria-hidden="true">
             <img class="lp-bg-img lp-bg-night" src="assets/brand/hero_harbor.webp?v=8.1" alt="" fetchpriority="high" decoding="async" />
             <img class="lp-bg-img lp-bg-day" src="assets/brand/hero_harbor_day.webp?v=8.9" alt="" decoding="async" />
@@ -629,9 +599,16 @@ window.LandingView = (() => {
               </div>
             </div>
           </div>
-        </section>
 
-        ${renderHorizonFinale("overview", isAuthed)}
+          <footer class="lp-wrap lp-hero-foot">
+            <div class="lp-footer-dark">
+              <span>${tr("澜途 · TradeFlow", "TradeFlow")} · © 2026</span>
+              <div class="lp-footer-links">
+                ${NAV_PAGES.map(p => `<button class="lp-btn lp-btn-nav-ghost sm ${p.key === "overview" ? "active-link" : ""}" data-lp-page="${p.key}" type="button">${tr(p.zh, p.en)}</button>`).join("")}
+              </div>
+            </div>
+          </footer>
+        </section>
       </div>`;
   }
 
@@ -1048,7 +1025,7 @@ window.LandingView = (() => {
     cleanup();
     if (!assetsWarmed) {
       assetsWarmed = true;
-      ["hero_harbor_day.webp?v=8.9", "finale_sunset_day.webp?v=8.9", "feat_roles.webp?v=8.1", "feat_crane.webp?v=8.1"].forEach(f => {
+      ["hero_harbor_day.webp?v=8.9"].forEach(f => {
         const img = new Image();
         img.src = `assets/brand/${f}`;
       });
