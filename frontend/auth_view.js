@@ -49,6 +49,9 @@ window.AuthSaasView = (() => {
               <div class="auth-switch-row">
                 <span class="sub-hint">${tr("还没有企业账号？", "New to TradeFlow?")}</span>
                 <button type="button" class="back-link" data-auth-mode="register">${tr("免费创建企业空间", "Create company workspace")}</button>
+              </div>
+              <div class="auth-demo-bar">
+                <button type="button" class="btn ghost full" id="auDemoBtn" style="height:36px">${tr("体验演示空间", "Try Demo Workspace")}</button>
               </div>` : `
               <div style="display:grid;gap:12px">
                 <div>

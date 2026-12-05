@@ -758,13 +758,13 @@
         if (window.LandingView?.getTheme) window.savePrefs({ theme: window.LandingView.getTheme() });
         state.authState.mode = mode; state.nav = "login"; setHash(mode === "register" ? "#/register" : "#/login"); window.scrollTo(0, 0); renderExternal();
       };
-      const enterWorkspaceOrDemo = async () => {
+      const enterWorkspaceOnly = async () => {
         if (state.session?.token) {
           state.nav = "orders"; prevNavKey = ""; setHash("#/orders"); window.scrollTo(0, 0);
           await refreshAllData(); renderAll();
           return;
         }
-        await doSignIn("lin@tradeflow.io", "Trade2026!", { isDemoEntry: true });
+        goAuth("login");
       };
       const switchLpPage = nextPage => {
         const cleanPage = ["overview", "features", "try"].includes(nextPage) ? nextPage : (nextPage === "workflow" ? "features" : "overview");
@@ -775,18 +775,22 @@
         renderExternal();
       };
       document.getElementById("lpLoginBtn")?.addEventListener("click", () => goAuth("login"));
-      document.getElementById("lpStartBtn")?.addEventListener("click", () => enterWorkspaceOrDemo());
-      document.getElementById("lpHeroStartBtn")?.addEventListener("click", () => goAuth("register"));
-      document.getElementById("lpHeroDemoBtn")?.addEventListener("click", () => enterWorkspaceOrDemo());
+      document.getElementById("lpRegisterBtn")?.addEventListener("click", () => goAuth("register"));
+      document.getElementById("lpStartBtn")?.addEventListener("click", () => enterWorkspaceOnly());
       ext.querySelectorAll("[data-lp-go]").forEach(b => b.addEventListener("click", () => {
         const to = b.dataset.lpGo;
-        if (to === "demo" || to === "workspace") return enterWorkspaceOrDemo();
+        if (to === "workspace") return enterWorkspaceOnly();
         goAuth(to === "register" ? "register" : "login");
       }));
       window.LandingView.bind(ext, state.lpState, () => renderExternal(), switchLpPage);
     } else {
       ext.innerHTML = window.AuthSaasView.renderAuthGate(state.authState);
-      ext.querySelectorAll("[data-auth-mode]").forEach(b => b.addEventListener("click", () => { state.authState.mode = b.dataset.authMode; renderExternal(); }));
+      ext.querySelectorAll("[data-auth-mode]").forEach(b => b.addEventListener("click", () => {
+        const mode = b.dataset.authMode === "register" ? "register" : "login";
+        state.authState.mode = mode;
+        setHash(mode === "register" ? "#/register" : "#/login");
+        renderExternal();
+      }));
       const submitLogin = () => doSignIn(document.getElementById("auEmail").value, document.getElementById("auPass").value);
       const submitRegister = async () => {
         const payload = {
@@ -801,6 +805,7 @@
         await refreshAllData(); renderAll();
       };
       document.getElementById("auLoginBtn")?.addEventListener("click", submitLogin);
+      document.getElementById("auDemoBtn")?.addEventListener("click", () => doSignIn("lin@tradeflow.io", "Trade2026!", { isDemoEntry: true }));
       document.getElementById("auPass")?.addEventListener("keydown", e => { if (e.key === "Enter") submitLogin(); });
       document.getElementById("auRegisterBtn")?.addEventListener("click", submitRegister);
       document.getElementById("regPass")?.addEventListener("keydown", e => { if (e.key === "Enter") submitRegister(); });

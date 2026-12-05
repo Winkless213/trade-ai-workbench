@@ -298,8 +298,10 @@ window.LandingView = (() => {
               <span class="lang-opt" data-opt="en">EN</span>
             </button>
             <button class="icon-btn theme-btn" id="extThemeBtn" title="${tr("切换深浅色模式", "Switch Theme")}" aria-label="Switch Theme">${isDark ? icon("sun", 15) : icon("moon", 15)}</button>
-            ${!isAuthed ? `<button class="lp-btn lp-btn-nav-ghost" id="lpLoginBtn" type="button">${tr("登录", "Sign in")}</button>` : ""}
-            <button class="lp-btn lp-btn-cobalt" id="lpStartBtn" type="button">${tr("进入工作台", "Open Workspace")} <span class="lp-arrow" aria-hidden="true">→</span></button>
+            ${isAuthed
+              ? `<button class="lp-btn lp-btn-cobalt" id="lpStartBtn" type="button">${tr("进入工作台", "Open Workspace")} <span class="lp-arrow" aria-hidden="true">→</span></button>`
+              : `<button class="lp-btn lp-btn-nav-ghost" id="lpLoginBtn" type="button">${tr("登录", "Sign in")}</button>
+                 <button class="lp-btn lp-btn-cobalt" id="lpRegisterBtn" type="button">${tr("免费注册", "Sign up")} <span class="lp-arrow" aria-hidden="true">→</span></button>`}
           </div>
         </div>
         <nav class="lp-mobile-tabs" aria-label="Mobile Navigation">
@@ -339,8 +341,8 @@ window.LandingView = (() => {
             <div class="lp-hero-cta" style="margin:0">
               ${isAuthed
                 ? `<button class="lp-btn lp-btn-cobalt lp-btn-lg" data-lp-go="workspace" type="button">${tr("进入工作台", "Open Workspace")} <span class="lp-arrow" aria-hidden="true">→</span></button>`
-                : `<button class="lp-btn lp-btn-cobalt lp-btn-lg" data-lp-go="demo" type="button">${tr("进入工作台", "Open Workspace")} <span class="lp-arrow" aria-hidden="true">→</span></button>
-                   <button class="lp-btn lp-btn-glass lp-btn-lg" data-lp-go="register" type="button">${tr("注册企业空间", "Create Account")}</button>`}
+                : `<button class="lp-btn lp-btn-cobalt lp-btn-lg" data-lp-go="register" type="button">${tr("注册企业空间", "Create Account")} <span class="lp-arrow" aria-hidden="true">→</span></button>
+                   <button class="lp-btn lp-btn-glass lp-btn-lg" data-lp-go="login" type="button">${tr("登录", "Sign in")}</button>`}
             </div>
           </div>
 

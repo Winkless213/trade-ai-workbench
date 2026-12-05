@@ -2103,8 +2103,8 @@ html.theme-instant-swap .demo-tour-step {
 }
 
 @media (max-width: 420px) {
-  #lpLoginBtn { display: none; }
   .lp-actions { gap: 5px; }
+  .lp-actions .lp-btn { padding: 6px 9px; font-size: 12px; }
 }
 
 @media (max-width: 920px) {
