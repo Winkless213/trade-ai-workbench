@@ -48,15 +48,17 @@ _MAX_BUCKET_KEYS = 20_000
 def extract_client_ip(request: Request) -> str:
     """Client IP used for rate limiting.
 
-    Cloudflare Tunnel delivers requests to 127.0.0.1 and sets CF-Connecting-IP (overwritten by
-    Cloudflare, not client-controllable through the tunnel). The Nginx path is resolved by uvicorn
-    --proxy-headers into request.client.host. X-Forwarded-For / X-Real-IP are never read here because
-    any client can forge them to rotate identities and bypass the limiter.
+    Cloudflare Tunnel delivers requests from 127.0.0.1/::1 and sets CF-Connecting-IP (overwritten by
+    Cloudflare, not client-controllable through the tunnel). Only loopback/in-process peers may supply
+    CF-Connecting-IP; if request.client.host is already an external IP (direct socket or proxy-resolved),
+    any client-supplied CF-Connecting-IP header is ignored so it cannot be forged to rotate identities.
     """
-    cf_ip = request.headers.get("cf-connecting-ip", "").strip()
-    if cf_ip:
-        return cf_ip[:64]
-    return (request.client.host if request.client else "") or "unknown"
+    peer = (request.client.host if request.client else "") or ""
+    if peer in ("127.0.0.1", "::1", "localhost", "testclient"):
+        cf_ip = request.headers.get("cf-connecting-ip", "").strip()
+        if cf_ip:
+            return cf_ip[:64]
+    return peer or "unknown"
 
 
 def clear_rate_limit_buckets() -> None:

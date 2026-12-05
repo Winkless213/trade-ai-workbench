@@ -517,8 +517,30 @@ def test_p1_copilot_live_totals_and_seed_integrity(monkeypatch) -> None:
     assert "42,841.88" in ans and "56,018.52" in ans and "116,509.97" in ans
     assert "94,800" not in ans and "58,400" not in ans and "42,600" not in ans
 
-    # P1: Procurement Copilot overview never leaks client prices or margins
+    # Procurement Copilot overview never leaks client prices or margins
     r_proc = client.post("/api/ai/copilot", headers=chen_hdr, json={"question": "汇总当前可见订单概况"})
     assert r_proc.status_code == 200
     proc_ans = r_proc.json()["answer"]
     assert "42,841" not in proc_ans and "56,018" not in proc_ans and "USD" not in proc_ans
+
+
+def test_forged_cf_connecting_ip_ignored_for_external_peer() -> None:
+    from starlette.requests import Request as StarletteRequest
+    from backend.demo_guard import extract_client_ip
+
+    # External peer (e.g. direct hit or Nginx --proxy-headers resolved IP) cannot spoof CF-Connecting-IP
+    ext_req = StarletteRequest({
+        "type": "http",
+        "client": ("203.0.113.77", 54321),
+        "headers": [(b"cf-connecting-ip", b"198.51.100.99")],
+    })
+    assert extract_client_ip(ext_req) == "203.0.113.77"
+
+    # Loopback tunnel peer (cloudflared on 127.0.0.1) properly extracts CF-Connecting-IP
+    tun_req = StarletteRequest({
+        "type": "http",
+        "client": ("127.0.0.1", 54321),
+        "headers": [(b"cf-connecting-ip", b"198.51.100.88")],
+    })
+    assert extract_client_ip(tun_req) == "198.51.100.88"
+
