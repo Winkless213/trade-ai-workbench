@@ -1923,26 +1923,7 @@ html.theme-instant-swap .demo-tour-step {
   display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle;
 }
 
-/* Subpage Next-Step Bridge & Footer Bar */
-.lp-next-strip {
-  position: relative; overflow: hidden;
-  padding: 22px 26px; border-radius: 16px;
-  border: 1px solid transparent;
-  background:
-    linear-gradient(100deg, var(--lp-cobalt-soft), transparent 46%) padding-box,
-    var(--lp-card) padding-box,
-    linear-gradient(120deg, var(--lp-cobalt-line), var(--lp-line) 55%) border-box;
-  box-shadow: inset 0 1px 0 var(--lp-edge), var(--lp-card-shadow);
-  display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap;
-}
-.lp-next-l { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.lp-next-orb {
-  width: 40px; height: 40px; border-radius: 12px; display: inline-grid; place-items: center; flex-shrink: 0;
-  color: var(--lp-on-accent); background: linear-gradient(135deg, #3b82f6, #0ea5e9);
-  box-shadow: 0 10px 22px -8px var(--lp-glow);
-}
-.lp-next-strip strong { display: block; font-size: 16px; font-weight: 600; color: var(--lp-ink); }
-.lp-next-sub { display: block; margin-top: 3px; font-size: 13px; color: var(--lp-ink2); }
+/* Footer Bar */
 
 .lp-footer-bar {
   background: var(--lp-bg); border-top: 1px solid var(--lp-line); padding: 22px 0 26px;
@@ -2101,7 +2082,6 @@ html.theme-instant-swap .demo-tour-step {
   .lp-card-body { padding: 6px 18px 18px; }
   .lp-pdf-side img { width: 76px; height: 104px; }
   .lp-pv-3d.try-tall { min-height: 290px; }
-  .lp-next-strip { padding: 18px; }
   .lp-tele-drawer { padding: 16px; }
   .lp-meta-grid, .lp-telemetry-bar, .lp-wf-grid.cols-4 { grid-template-columns: minmax(0, 1fr); }
   .lp-pdf-compare.showcase img { width: 84px; height: 114px; }

@@ -693,16 +693,6 @@ window.LandingView = (() => {
                 </div>
                 <div class="lp-mod-body" id="lpFeatStageBody" role="tabpanel">${activeTab.render()}</div>
               </article>
-
-              <div class="lp-next-strip">
-                <div class="lp-next-l">
-                  <span class="lp-next-orb">${icon("sparkles", 18)}</span>
-                  <strong>${tr("AI 实测", "AI Lab")}</strong>
-                </div>
-                <div class="lp-hero-cta" style="margin:0">
-                  <button type="button" class="lp-btn lp-btn-cobalt" data-lp-page="try">${tr("进入实测", "Open AI Lab")} <span class="lp-arrow" aria-hidden="true">→</span></button>
-                </div>
-              </div>
             </div>
           </div>
         </section>
