@@ -1063,6 +1063,7 @@ window.LandingView = (() => {
     const listeners = [];
     const on = (el, ev, fn, opts) => { if (!el) return; el.addEventListener(ev, fn, opts); listeners.push(() => el.removeEventListener(ev, fn, opts)); };
     let stageTimer = 0;
+    let focusTimer = 0;
     let resizeRaf = 0;
 
     const cancelBusyState = () => {
@@ -1099,10 +1100,35 @@ window.LandingView = (() => {
     };
     const syncIndicators = animate => root.querySelectorAll("[data-ind]").forEach(list => placeIndicator(list, animate));
 
-    const activateFeatTab = (key) => {
+    const scrollFeatStageIntoView = () => {
+      const card = document.getElementById("lpFeatStageCard");
+      if (!card || lpState.page !== "features") return;
+      const bodyEl = document.getElementById("lpFeatStageBody");
+      const headH = card.querySelector(".lp-mod-head")?.offsetHeight || 0;
+      const bodyTargetH = parseFloat(bodyEl?.style.height) || bodyEl?.offsetHeight || 0;
+      const rect = card.getBoundingClientRect();
+      const projectedBottom = rect.top + Math.max(rect.height, headH + bodyTargetH + 2);
+      const vh = window.innerHeight || 0;
+      const navH = (root.querySelector(".lp-nav")?.offsetHeight || 64) + 16;
+      if (rect.top < navH || projectedBottom > vh - 16) {
+        card.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+      }
+      if (!prefersReducedMotion()) {
+        card.classList.remove("is-focused");
+        void card.offsetWidth;
+        card.classList.add("is-focused");
+        clearTimeout(focusTimer);
+        focusTimer = setTimeout(() => card.classList.remove("is-focused"), 560);
+      }
+    };
+
+    const activateFeatTab = (key, { scroll = false } = {}) => {
       const target = FEATURE_TABS.find(f => f.key === key) || FEATURE_TABS[0];
       const bodyEl = document.getElementById("lpFeatStageBody");
-      if (lpState.featTab === target.key && bodyEl?.children.length) return;
+      if (lpState.featTab === target.key && bodyEl?.children.length) {
+        if (scroll) scrollFeatStageIntoView();
+        return;
+      }
       const curIdx = FEATURE_TABS.findIndex(f => f.key === lpState.featTab);
       const nextIdx = FEATURE_TABS.indexOf(target);
       lpState.featTab = target.key;
@@ -1119,6 +1145,7 @@ window.LandingView = (() => {
       const titleEl = document.getElementById("lpFeatStageTitle");
       if (titleEl) titleEl.textContent = tr(target.zh, target.en);
       if (bodyEl) swapStage(bodyEl, target.render(), nextIdx >= curIdx ? 1 : -1);
+      if (scroll) scrollFeatStageIntoView();
     };
 
     on(root, "click", e => {
@@ -1138,7 +1165,7 @@ window.LandingView = (() => {
       }
       const featBtn = e.target.closest("[data-feat-tab]");
       if (featBtn) {
-        activateFeatTab(featBtn.dataset.featTab);
+        activateFeatTab(featBtn.dataset.featTab, { scroll: true });
         return;
       }
       const featNav = e.target.closest("[data-feat-nav]");
@@ -1443,6 +1470,7 @@ window.LandingView = (() => {
       if (canvasCleanup) { canvasCleanup(); canvasCleanup = null; }
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
       clearTimeout(stageTimer);
+      clearTimeout(focusTimer);
       listeners.forEach(fn => fn());
     };
   }

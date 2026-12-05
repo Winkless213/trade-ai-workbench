@@ -760,9 +760,14 @@ html.theme-instant-swap .demo-tour-step {
 .lp-mod-card {
   background: var(--lp-sheen), var(--lp-card); border: 1px solid var(--lp-line); border-radius: 18px;
   overflow: hidden; box-shadow: inset 0 1px 0 var(--lp-edge), var(--lp-card-shadow);
-  transition: border-color 0.2s ease;
+  scroll-margin-top: 84px;
+  transition: border-color 0.24s ease, box-shadow 0.28s ease;
 }
 .lp-mod-card:hover { border-color: var(--lp-line-strong); }
+.lp-mod-card.is-focused {
+  border-color: var(--lp-cobalt-line);
+  box-shadow: inset 0 1px 0 var(--lp-edge), 0 0 0 1px var(--lp-cobalt-line), var(--lp-card-shadow);
+}
 .lp-mod-head {
   display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
   padding: 18px 24px; border-bottom: 1px solid var(--lp-line);
@@ -2024,6 +2029,7 @@ html.theme-instant-swap .demo-tour-step {
   .lp-reel-stage { min-height: 0; padding: 14px 16px; }
   .lp-mod-head { padding: 16px 18px; }
   .lp-mod-body { padding: 16px; }
+  .lp-mod-card, .lp-lab-dock[data-scan-tab="lab"], .lp-lab-head-row, .lp-lab-alert { scroll-margin-top: 114px; }
   .lp-subhero, .lp-subhero.tight { padding: 44px 0 26px; }
   .lp-sunset-cta { padding: 32px 30px; }
   .lp-telemetry-bar, .lp-wf-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
