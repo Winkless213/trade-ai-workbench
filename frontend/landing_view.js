@@ -310,20 +310,19 @@ window.LandingView = (() => {
       </header>`;
   }
 
-  function renderFooter(page, isAuthed) {
+  function renderFooter(page) {
     return `
       <footer class="lp-footer-bar">
         <div class="lp-wrap lp-footer-dark">
           <span>${tr("澜途 · TradeFlow", "TradeFlow")} · © 2026</span>
           <div class="lp-footer-links">
             ${NAV_PAGES.map(p => `<button class="lp-btn lp-btn-nav-ghost sm ${page === p.key ? "active-link" : ""}" data-lp-page="${p.key}" type="button">${tr(p.zh, p.en)}</button>`).join("")}
-            <button class="lp-btn lp-btn-nav-ghost sm" data-lp-go="${isAuthed ? "workspace" : "login"}" type="button">${isAuthed ? tr("进入工作台", "Workspace") : tr("登录", "Sign in")}</button>
           </div>
         </div>
       </footer>`;
   }
 
-  function renderHorizonFinale(page, isAuthed) {
+  function renderHorizonFinale(page) {
     return `
       <section class="lp-sunset-finale">
         <div class="lp-sunset-bg" aria-hidden="true">
@@ -336,13 +335,10 @@ window.LandingView = (() => {
         <div class="lp-wrap lp-sunset-inner">
           <div class="lp-sunset-cta">
             <div class="lp-sunset-copy">
-              <h2>${isAuthed ? tr("回到工作台", "Back to Workspace") : tr("即刻体验外贸全流程", "Try the Full Workflow")}</h2>
+              <h2>${tr("用一封真实询盘实测一下", "Test It with a Real Buyer RFQ")}</h2>
             </div>
             <div class="lp-hero-cta" style="margin:0">
-              ${isAuthed
-                ? `<button class="lp-btn lp-btn-cobalt lp-btn-lg" data-lp-go="workspace" type="button">${tr("进入工作台", "Open Workspace")} <span class="lp-arrow" aria-hidden="true">→</span></button>`
-                : `<button class="lp-btn lp-btn-cobalt lp-btn-lg" data-lp-go="register" type="button">${tr("注册企业空间", "Create Account")} <span class="lp-arrow" aria-hidden="true">→</span></button>
-                   <button class="lp-btn lp-btn-glass lp-btn-lg" data-lp-go="login" type="button">${tr("登录", "Sign in")}</button>`}
+              <button class="lp-btn lp-btn-cobalt lp-btn-lg" data-lp-page="try" type="button">${tr("去 AI 实测", "Open AI Lab")} <span class="lp-arrow" aria-hidden="true">→</span></button>
             </div>
           </div>
 
@@ -350,7 +346,6 @@ window.LandingView = (() => {
             <span>${tr("澜途 · TradeFlow", "TradeFlow")} · © 2026</span>
             <div class="lp-footer-links">
               ${NAV_PAGES.map(p => `<button class="lp-btn lp-btn-nav-ghost sm ${page === p.key ? "active-link" : ""}" data-lp-page="${p.key}" type="button">${tr(p.zh, p.en)}</button>`).join("")}
-              <button class="lp-btn lp-btn-nav-ghost sm" data-lp-go="${isAuthed ? "workspace" : "login"}" type="button">${isAuthed ? tr("进入工作台", "Workspace") : tr("登录", "Sign in")}</button>
             </div>
           </div>
         </div>
