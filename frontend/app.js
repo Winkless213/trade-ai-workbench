@@ -43,7 +43,7 @@
     "stage3.js?v=11.2",
     "stage4_fulfill.js?v=12.0",
     "stage4.js?v=12.0",
-    "ai_copilot.js?v=11.6",
+    "ai_copilot.js?v=11.7",
   ];
   let wsScriptsReady = !!(window.DashboardView && window.FinanceView && window.AdminPortalView && window.Stage1View);
   let wsScriptsPromise = null;

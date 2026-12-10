@@ -243,9 +243,9 @@ window.AiCopilot = (() => {
         <div class="chip-row" style="margin-bottom:6px">
           ${messages.length ? prompts.slice(0, 2).map(p => `<button type="button" class="preset-chip" data-ai-prompt="${esc(p.text)}" style="font-size:11px">${esc(p.text)}</button>`).join("") : ""}
         </div>
-        <div style="display:flex;gap:8px;align-items:flex-end">
-          <textarea id="aiCopilotInput" class="textarea-inline" rows="2" style="flex:1;resize:none" placeholder="${tr("输入单号查询进度，或起草英文客户函电…", "Query order status or draft client correspondence…")}" ${busy ? "disabled" : ""}></textarea>
-          <button type="button" class="btn primary" id="aiCopilotSendBtn" ${busy ? "disabled" : ""}>${icon("send", 14)}</button>
+        <div style="display:flex;gap:8px;align-items:flex-end;min-width:0">
+          <textarea id="aiCopilotInput" class="textarea-inline" rows="2" style="flex:1;min-width:0;box-sizing:border-box;resize:none" placeholder="${tr("输入单号查询进度，或起草英文客户函电…", "Query order status or draft client correspondence…")}" ${busy ? "disabled" : ""}></textarea>
+          <button type="button" class="btn primary" id="aiCopilotSendBtn" style="flex-shrink:0" ${busy ? "disabled" : ""}>${icon("send", 14)}</button>
         </div>
       </div>`;
 
